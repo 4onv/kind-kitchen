@@ -25,7 +25,7 @@ All responses use `Cache-Control: no-store`; errors contain safe `{error}` messa
 
 D1 stores only counter keys, counts, and expiry timestamps. IPs and signed installation IDs are HMAC-hashed; tokens, provider keys, text, and recipes are not written to D1. Counter increments use atomic capped SQL UPSERTs, so worker restarts and concurrent requests do not reset limits. Each quota has a fixed time window. Previous eligible counters can remain charged when a later quota rejects a request, conservatively reducing usage. Expired counters are removed in bounded batches during session issuance.
 
-- Sessions: 10 per IP/hour, 500 globally/day.
+- Sessions: 30 per IP/hour, 500 globally/day. This allows several phones and browser reloads on shared Wi-Fi; paid-service caps remain separate.
 - Connection checks: 60 per installation/minute.
 - Recipes: 3 per installation/10 minutes, 10 per installation/day, 10 per IP/hour, 20 globally/hour, 40 globally/day by default. `MOBILE_RECIPE_DAILY_LIMIT` can set 1–500/day. A guide can use up to two provider attempts, so 40 guides is at most 80 generation attempts. Failed attempts and cache hits conservatively count.
 - Narration: 60 requests per installation/hour, 25,000 characters per installation/day, 25,000 per IP/hour, 60,000 globally/day by default. `MOBILE_NARRATION_DAILY_CHAR_LIMIT` can set 1–1,000,000/day. Cache hits count against quotas too.

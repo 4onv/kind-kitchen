@@ -89,9 +89,9 @@ test('global paid quota bounds different devices and Cloudflare IPs before provi
   assert.ok(!keys.includes('192.0.2.')); assert.ok(!keys.includes('Bearer'));
 });
 
-test('spoofed forwarding headers cannot bypass anonymous session limits', async t => {
+test('shared Wi-Fi permits 30 sessions but spoofed forwarding headers cannot bypass that limit', async t => {
   const f = fixture(t);
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 30; i++) {
     assert.equal((await f.call('session', {}, undefined, { headers: { 'x-forwarded-for': `192.0.2.${i}`, 'cf-connecting-ip': `192.0.2.${i}` } })).status, 200);
   }
   assert.equal((await f.call('session', {}, undefined, { headers: { 'x-forwarded-for': '198.51.100.1' } })).status, 429);

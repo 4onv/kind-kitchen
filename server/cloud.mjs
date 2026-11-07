@@ -132,7 +132,9 @@ export function createCloudApi({ config, catalog = [], now = Date.now, fetchImpl
         const authorization = request.headers.get('authorization');
         const previous = authorization ? readSession(authorization, secret, time, true) : undefined;
         await consume(db, time, [
-          { key: `session:ip:${ip}`, window: HOUR, limit: 10 },
+          // Several phones and browser reloads can share one hackathon Wi-Fi IP.
+          // Session issuance is separate from the unchanged paid-service caps.
+          { key: `session:ip:${ip}`, window: HOUR, limit: 30 },
           { key: 'session:global', window: DAY, limit: 500 },
         ]);
         // Bounded housekeeping; failure blocks this issuance rather than hiding a broken binding.
