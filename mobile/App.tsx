@@ -164,6 +164,10 @@ function Kitchen() {
   }, [terms]);
   const [helperChecked, setHelperChecked] = useState(false);
   const [showCredits, setShowCredits] = useState(false);
+  const [savingRecipe, setSavingRecipe] = useState(false),
+    [storageFailed, setStorageFailed] = useState(false);
+  const localSaveBusy = useRef(false),
+    persistEpoch = useRef(0);
   const [tab, setTab] = useState<Tab>("discover"),
     [screen, setScreen] = useState<Screen>("home"),
     [selected, setSelected] = useState(recipes[0].id),
@@ -210,6 +214,8 @@ function Kitchen() {
   const recipe = recipes.find((r) => r.id === selected) || recipes[0],
     current = recipe.steps[step] || recipe.steps[0];
   const txt = [styles.body, large && styles.large];
+  const stateSnapshot = useRef({ favorites, history, large, slow, voice, naturalVoice, resume, customRecipes });
+  stateSnapshot.current = { favorites, history, large, slow, voice, naturalVoice, resume, customRecipes };
   useEffect(() => {
     (async () => {
       const s = await readState();
@@ -307,17 +313,8 @@ function Kitchen() {
     void ensureConnection(true);
   }
   useEffect(() => {
-    if (loaded)
-      void saveState({
-        favorites,
-        history,
-        large,
-        slow,
-        voice,
-        naturalVoice,
-        resume,
-        customRecipes,
-      });
+    // An explicit save owns the next snapshot until it confirms the new Saved list.
+    if (loaded && !localSaveBusy.current) void persistCurrentState();
   }, [
     favorites,
     history,
@@ -328,7 +325,14 @@ function Kitchen() {
     resume,
     customRecipes,
     loaded,
+    savingRecipe,
   ]);
+  async function persistCurrentState() {
+    if (!loaded || localSaveBusy.current) return;
+    const operation = ++persistEpoch.current;
+    const saved = await saveState(stateSnapshot.current);
+    if (operation === persistEpoch.current) setStorageFailed(!saved);
+  }
   useEffect(() => {
     setSafetyReady(false);
     stopTimerSound();
@@ -420,12 +424,34 @@ function Kitchen() {
     setScreen("detail");
     setNotice("");
   }
-  function favorite() {
-    setFavorites((a) =>
-      a.includes(recipe.id)
-        ? a.filter((x) => x !== recipe.id)
-        : [...a, recipe.id],
-    );
+  async function favorite() {
+    if (!loaded || localSaveBusy.current) return;
+    localSaveBusy.current = true;
+    setSavingRecipe(true);
+    setNotice("");
+    const operation = ++persistEpoch.current;
+    const alreadySaved = stateSnapshot.current.favorites.includes(recipe.id);
+    const nextFavorites = alreadySaved
+      ? stateSnapshot.current.favorites.filter((id) => id !== recipe.id)
+      : [...stateSnapshot.current.favorites, recipe.id];
+    const saved = await saveState({ ...stateSnapshot.current, favorites: nextFavorites });
+    if (saved) {
+      setFavorites(nextFavorites);
+      const message = alreadySaved
+        ? "Removed from Saved. You can still find it in your kitchen."
+        : "Saved on this phone. Open Saved to find this recipe.";
+      setNotice(message);
+      AccessibilityInfo.announceForAccessibility(message);
+    } else {
+      const message = alreadySaved
+        ? "This recipe could not be removed. Please try again."
+        : "This recipe was not added to Saved. Tap Save recipe on this phone to try again.";
+      setNotice(message);
+      AccessibilityInfo.announceForAccessibility(message);
+    }
+    if (operation === persistEpoch.current) setStorageFailed(!saved);
+    localSaveBusy.current = false;
+    setSavingRecipe(false);
   }
   useEffect(() => {
     if (!searching) return;
@@ -495,7 +521,7 @@ function Kitchen() {
     try {
       const active = connected || (await ensureConnection());
       if (epoch !== searchEpoch.current) return;
-      if (!active) throw new Error("Connection unavailable");
+      if (!active) throw new Error("Check your internet connection, then try again. Your saved recipes still work.");
       const response = await fetchWithTimeout(
         active.base.replace(/\/$/, "") + "/recipe",
         {
@@ -526,7 +552,7 @@ function Kitchen() {
         setSearchError({
           title:
             response.status === 422
-              ? "Let’s choose a simpler meal"
+              ? "We couldn’t make this guide yet"
               : response.status === 502
                 ? "This guide needs another check"
                 : response.status === 429
@@ -641,6 +667,22 @@ function Kitchen() {
             </Text>
           </Pressable>
         </View>
+        {storageFailed && (
+          <View accessibilityRole="alert" style={styles.storageWarning}>
+            <Text style={[styles.small, large && styles.large]}>
+              This phone could not save your changes. Keep the app open and try again.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Try saving changes again"
+              onPress={() => void persistCurrentState()}
+              disabled={savingRecipe}
+              style={styles.storageRetry}
+            >
+              <Text style={styles.readText}>Try saving changes again</Text>
+            </Pressable>
+          </View>
+        )}
         {notice !== "" && (
           <Pressable
             accessibilityRole="button"
@@ -795,26 +837,31 @@ function Kitchen() {
                 <Text accessibilityRole="header" style={[styles.title, { flex: 1, fontSize: 32 }]}>
                   {recipe.title}
                 </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    favorites.includes(recipe.id)
-                      ? "Remove from saved recipes"
-                      : "Save recipe"
-                  }
-                  onPress={favorite}
-                  style={styles.save}
-                >
-                  <Text style={{ fontSize: 25 }}>
-                    {favorites.includes(recipe.id) ? "♥" : "♡"}
-                  </Text>
-                </Pressable>
               </View>
               <Text style={styles.subtitle}>{recipe.description}</Text>
               <Text style={styles.small}>
                 {recipe.minutes} minutes · {recipe.servings} servings ·{" "}
                 {recipe.steps.length} steps
               </Text>
+              <View style={styles.localSave}>
+                {favorites.includes(recipe.id) && (
+                  <Text accessibilityLiveRegion="polite" style={[styles.small, large && styles.large]}>
+                    Saved on this phone. Find this recipe in Saved.
+                  </Text>
+                )}
+                <Button
+                  large={large}
+                  secondary
+                  disabled={!loaded || savingRecipe}
+                  label={savingRecipe ? "Saving changes…" : favorites.includes(recipe.id) ? "Remove from Saved" : "Save recipe on this phone"}
+                  onPress={() => void favorite()}
+                />
+                {!favorites.includes(recipe.id) && (
+                  <Text style={[styles.caption, large && styles.small]}>
+                    Keep the ingredients, pictures, word help, and every cooking step on this phone.
+                  </Text>
+                )}
+              </View>
               <ReadButton
                 speaking={speaking}
                 onRead={narrate}
@@ -937,7 +984,9 @@ function Kitchen() {
                 }}
               />
               <Text style={styles.caption}>
-                Go at your pace. Your progress saves on this phone.
+                {storageFailed
+                  ? "Go at your pace. Your latest progress has not been saved yet."
+                  : "Go at your pace. Your progress saves on this phone."}
               </Text>
             </>
           )}
@@ -1176,13 +1225,12 @@ function Kitchen() {
                 large={large}
                 label={
                   favorites.includes(recipe.id)
-                    ? "Saved to my recipes ♥"
-                    : "Save this recipe ♡"
+                    ? "Saved on this phone ✓"
+                    : savingRecipe ? "Saving changes…" : "Save recipe on this phone"
                 }
                 secondary
-                onPress={() => {
-                  if (!favorites.includes(recipe.id)) favorite();
-                }}
+                disabled={!loaded || savingRecipe || favorites.includes(recipe.id)}
+                onPress={() => void favorite()}
               />
               <Button
                 large={large}
@@ -1788,6 +1836,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: C.line,
   },
+  localSave: { marginVertical: 14, gap: 7 },
+  storageWarning: { paddingHorizontal: 16, paddingTop: 12, backgroundColor: "#FAEBDD", borderBottomWidth: 1, borderColor: C.line },
+  storageRetry: { minHeight: 44, justifyContent: "center", paddingVertical: 8 },
   modalBackdrop: {
     flex: 1,
     backgroundColor: "#263B3255",

@@ -23,6 +23,7 @@ Natural voice sends text through the hosted authenticated `/narrate` endpoint to
 ## Features and limits
 
 - Four starter recipes and generated recipes saved on-device, a compact photo list, individual recipe pages, allergy labels, ingredient and equipment checklists, and resumable cooking progress.
+- The visible Save recipe on this phone action confirms only after a successful local write. Saved includes the full generated ingredients, tools, steps, timers, and glossary, so reopening does not need another Gemini request. Storage failures remain visible and can be retried; writes are serialized to preserve the latest state.
 - Mandatory acknowledgement before risky instructions, with a trusted helper for knives and heat. This acknowledgement cannot verify that a helper is physically present.
 - Real bundled photographs with visible source credits and an enlarged photo view. Tool-reference images and representative food examples are labelled clearly; they are not step-demonstration videos. See PHOTO_CREDITS.md.
 - Larger instructions, slower voice, replay/stop, screen-reader labels, large touch targets, foreground countdowns, and cooking screen-awake support.

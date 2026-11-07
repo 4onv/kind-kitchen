@@ -2,8 +2,11 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { parseConnection, type KitchenConnection } from "./connection";
+// Keep snapshots in call order: an older slow write must never replace a newer one.
+let stateWrites: Promise<boolean> = Promise.resolve(true);
 export const readState = async () => {
   try {
+    await stateWrites;
     return JSON.parse(
       (await AsyncStorage.getItem("kind-kitchen-mobile-v1")) || "null",
     );
@@ -11,10 +14,23 @@ export const readState = async () => {
     return null;
   }
 };
-export const saveState = async (data: unknown) => {
+export const saveState = (data: unknown): Promise<boolean> => {
+  let snapshot: string;
   try {
-    await AsyncStorage.setItem("kind-kitchen-mobile-v1", JSON.stringify(data));
-  } catch {}
+    snapshot = JSON.stringify(data);
+    if (typeof snapshot !== "string") return Promise.resolve(false);
+  } catch {
+    return Promise.resolve(false);
+  }
+  stateWrites = stateWrites.then(async () => {
+    try {
+      await AsyncStorage.setItem("kind-kitchen-mobile-v1", snapshot);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  return stateWrites;
 };
 let webToken = "";
 export const readToken = async () =>

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   validateRecipePlan,
+  normalizeMetricCupLabels,
   generateRecipePlan,
   RecipePlanError,
 } from "./recipe-plan.mjs";
@@ -443,7 +444,30 @@ test("two invalid drafts fail closed without a third provider request", async ()
   assert.equal(calls, 2);
 });
 
-test("unsupported, non-capacity provider errors, network, malformed, and expired responses do not trigger correction requests", async () => {
+test("multiple countdowns in one step give the correction request a precise actionable failure", async () => {
+  const bad = fixture();
+  bad.steps[2] = {
+    title: "Wait for water", instruction: "Wait at the table for 300 seconds while your helper watches the heating water, checking every 60 seconds.",
+    visual: "heat", terms: [], timer: 300,
+    safety: { title: "Hot stove", message: "Stay at the table. Your helper watches the hot pot.", helper: true },
+  };
+  assert.throws(() => validateRecipePlan(bad), error => error.status === 502 && /Step 3.*300, 60/.test(error.validationIssue));
+  const requests = [];
+  const result = await generateRecipePlan("tomato pasta", {
+    config: { GEMINI_API_KEY: "test" },
+    fetchImpl: async (_url, options) => {
+      requests.push(JSON.parse(options.body));
+      return response(requests.length === 1 ? bad : fixture());
+    },
+  });
+  assert.equal(result.provider, "gemini");
+  assert.equal(requests.length, 2);
+  assert.match(requests[1].contents[0].parts[0].text, /Specific validation failure: Step 3.*different durations/);
+  assert.match(requests[1].contents[0].parts[0].text, /Remove periodic 'checking every' intervals/);
+  assert.match(requests[0].systemInstruction.parts[0].text, /AVAILABLE ID choices, NOT thirty required entries/);
+});
+
+test("non-capacity provider errors, network, malformed, and expired responses do not trigger correction requests", async () => {
   for (const answer of [
     () => new Response("bad request", { status: 400 }),
     () => new Response("unauthorized", { status: 401 }),
@@ -452,25 +476,6 @@ test("unsupported, non-capacity provider errors, network, malformed, and expired
       throw new TypeError("network unavailable");
     },
     () => Response.json({ candidates: [] }),
-    () =>
-      response({
-        ...fixture(),
-        ingredients: [{ name: "Raw chicken", amount: "1 piece" }],
-      }),
-    () =>
-      Response.json({
-        candidates: [
-          {
-            content: {
-              parts: [
-                {
-                  text: JSON.stringify({ status: "unsupported", recipe: null }),
-                },
-              ],
-            },
-          },
-        ],
-      }),
   ]) {
     let calls = 0;
     await assert.rejects(
@@ -502,6 +507,83 @@ test("unsupported, non-capacity provider errors, network, malformed, and expired
     (e) => e.status === 503 && /taking too long/.test(e.message),
   );
   assert.equal(calls, 1);
+});
+
+function cookedChickenFixture() {
+  const a = fixture();
+  a.title = "Kung Pao Chicken with fully cooked chicken";
+  a.description = "An adapted guide using fully cooked ready-to-eat chicken pieces.";
+  a.allergens = ["Peanuts"];
+  a.ingredients = [
+    { name: "Fully cooked ready-to-eat chicken pieces", amount: "1/2 metric cup (125 mL)" },
+    { name: "Peanuts", amount: "1 tablespoon (15 mL)" },
+    { name: "Soy sauce", amount: "1 teaspoon (5 mL)" },
+  ];
+  const step = (instruction, visual = "measure") => ({ title: "Prepare the bowl", instruction, visual, terms: [], timer: null, safety: null });
+  a.steps = [...a.steps.slice(0, 2),
+    step("Put a clean bowl on the table.", "gather"),
+    step("Measure 1/2 metric cup (125 mL) of fully cooked chicken using the measuring cup."),
+    step("Put the measured chicken into the bowl."),
+    step("Measure 1 tablespoon (15 mL) of peanuts with a measuring spoon."),
+    step("Put the measured peanuts into the bowl."),
+    step("Measure 1 teaspoon (5 mL) of soy sauce with a measuring spoon."),
+    step("Put the measured soy sauce into the bowl."),
+    step("Use a spoon to eat from your bowl.", "serve"),
+  ];
+  return a;
+}
+
+test("ordinary dish names can correct an over-refusal or unspecified protein using a disclosed cooked adaptation", async () => {
+  const unsupportedResponse = () => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ status: "unsupported", reason: "usually made with raw ingredients", recipe: null }) }] } }] });
+  for (const query of ["Kung Pao Chicken", "Taco"]) {
+    const cooked = cookedChickenFixture();
+    if (query === "Taco") { cooked.title = "Taco with fully cooked chicken"; cooked.description = "A taco adaptation using fully cooked ready-to-eat chicken."; }
+    for (const first of [unsupportedResponse, () => response({ ...cooked, ingredients: [{ name: "Chicken breast", amount: "125 mL" }] })]) {
+      const requests = [];
+      const result = await generateRecipePlan(query, { config: { GEMINI_API_KEY: "test" }, fetchImpl: async (_url, options) => { requests.push(JSON.parse(options.body)); return requests.length === 1 ? first() : response(cooked); } });
+      assert.equal(requests.length, 2);
+      assert.match(result.recipe.title, /fully cooked chicken/);
+      assert.match(result.recipe.description, /fully cooked/);
+      for (const allergen of ["Peanut", "Soy", "Wheat"]) assert.ok(result.recipe.allergens.includes(allergen));
+      assert.equal(result.recipe.allergens.filter(name => /^peanuts?$/i.test(name)).length, 1);
+      assert.match(requests[1].contents[0].parts[0].text, /fully.cooked|fully cooked/);
+    }
+  }
+  let calls = 0;
+  const bad = { ...cookedChickenFixture(), ingredients: [{ name: "Raw chicken", amount: "125 mL" }] };
+  await assert.rejects(generateRecipePlan("Kung Pao Chicken", { config: { GEMINI_API_KEY: "test" }, fetchImpl: async () => { calls++; return response(bad); } }), error => error.status === 422);
+  assert.equal(calls, 2);
+  for (const query of ["raw chicken tacos", "deep-fried tacos", "pressure-cook chicken"]) {
+    await assert.rejects(generateRecipePlan(query, { config: { GEMINI_API_KEY: "test" }, fetchImpl: () => { throw Error("Excluded user method must not call Gemini"); } }), error => error.status === 422);
+  }
+});
+
+test("protective raw-food warnings do not hide positive unsafe instructions or raw ingredient names", () => {
+  const safe = cookedChickenFixture();
+  safe.description += " Do not use raw chicken.";
+  safe.steps[2].instruction = "Do not use raw chicken. Check that your chicken label says fully cooked.";
+  assert.doesNotThrow(() => validateRecipePlan(safe));
+  for (const instruction of ["Do not use raw chicken. Then add raw chicken to the bowl.", "Do not use raw chicken, then deep-fry the filling."]) {
+    const bad = structuredClone(safe); bad.steps[2].instruction = instruction;
+    bad.steps[2].safety = { title: "Helper only", message: "Keep clear. Your helper handles the pan.", helper: true };
+    assert.throws(() => validateRecipePlan(bad), error => error.status === 422);
+  }
+  for (const name of ["Raw chicken", "Not fully cooked chicken", "Fully cooked chicken; do not use raw chicken"]) {
+    const bad = structuredClone(safe); bad.ingredients[0].name = name;
+    assert.throws(() => validateRecipePlan(bad), error => error.status === 422);
+  }
+});
+
+test("warm cooked-animal adaptations still require a separate helper thermometer check", () => {
+  const a = cookedChickenFixture();
+  const safety = { title: "Hot food", message: "Stay clear while your helper handles the hot food.", helper: true };
+  a.steps.splice(5, 0, { title: "Helper reheats chicken", instruction: "Your helper reheats the fully cooked chicken for 2 minutes.", visual: "heat", timer: 120, terms: [], safety });
+  assert.throws(() => validateRecipePlan(a), error => error.status === 502 && /thermometer/.test(error.validationIssue));
+  a.tools.push("Digital food thermometer");
+  a.steps.splice(6, 0, { title: "Helper checks temperature", instruction: "Your helper uses the food thermometer to check the middle of the chicken reaches 74°C (165°F).", visual: "heat", timer: null, terms: [], safety });
+  assert.doesNotThrow(() => validateRecipePlan(a));
+  a.steps[6].instruction = "Your helper looks at the chicken to check it is ready.";
+  assert.throws(() => validateRecipePlan(a), error => error.status === 502 && /thermometer/.test(error.validationIssue));
 });
 
 test("capacity errors use the verified fallback with only the remaining shared time", async (t) => {
@@ -655,6 +737,56 @@ test("incorrect explicit metric conversions cannot survive an otherwise valid re
   const good = fixture();
   good.ingredients[1].amount = "1/2 metric cup (125 mL)";
   assert.doesNotThrow(() => validateRecipePlan(good));
+});
+
+test("redundant metric-cup labels normalize consistently without changing the selected quantity", async () => {
+  const a = fixture();
+  a.ingredients[1].amount = "1/4 metric cup (60 mL)";
+  a.steps[5].instruction = "Measure 1/4 metric cup (60 mL) of yogurt with the measuring cup.";
+  assert.throws(() => validateRecipePlan(a), error => error.status === 502 && /62.5/.test(error.validationIssue));
+  const normalized = normalizeMetricCupLabels(a);
+  assert.equal(normalized.ingredients[1].amount, "1/4 metric cup (62.5 mL)");
+  assert.match(normalized.steps[5].instruction, /1\/4 metric cup \(62.5 mL\)/);
+  assert.equal(a.ingredients[1].amount, "1/4 metric cup (60 mL)");
+  assert.equal(normalized.steps[0].timer, a.steps[0].timer);
+  assert.doesNotThrow(() => validateRecipePlan(normalized));
+  let calls = 0;
+  const result = await generateRecipePlan("yogurt bowl", { config: { GEMINI_API_KEY: "test" }, fetchImpl: async () => { calls++; return response(a); } });
+  assert.equal(calls, 1);
+  assert.equal(result.recipe.ingredients[1].amount, "1/4 metric cup (62.5 mL)");
+});
+
+test("cup normalization cannot reinterpret US or unspecified units, mixed labels, primary amounts, or timers", () => {
+  const a = fixture();
+  for (const amount of ["1 cup (240 mL)", "1 US cup (240 mL)", "1/4 metric cup (60 mL or 80 mL)", "1 tablespoon (30 mL)", "125 mL", "-1 metric cup (125 mL)"]) {
+    a.ingredients[1].amount = amount;
+    assert.equal(normalizeMetricCupLabels(a).ingredients[1].amount, amount);
+  }
+  a.ingredients[1].amount = "1/4 metric cup (60 mL)";
+  a.steps[5].instruction = "Measure 1/2 metric cup (120 mL) of yogurt, then use 1 US cup (240 mL) of water.";
+  const normalized = normalizeMetricCupLabels(a);
+  assert.equal(normalized.ingredients[1].amount, "1/4 metric cup (62.5 mL)");
+  assert.equal(normalized.steps[5].instruction, "Measure 1/2 metric cup (125 mL) of yogurt, then use 1 US cup (240 mL) of water.");
+  // It preserves distinct primary quantities; it never invents a reconciliation.
+  assert.equal(normalized.steps[0].timer, 20);
+  a.ingredients[1].amount = "1 tablespoon (30 mL)";
+  assert.throws(() => validateRecipePlan(normalizeMetricCupLabels(a)), RecipePlanError);
+});
+
+test("mixed quantities and spaced negatives cannot be rewritten as positive fractional suffixes", () => {
+  for (const amount of ["1 1/4 metric cups (312.5 mL)", "1 1/4 metric cups (62.5 mL)", "2 1/2 metric cups (625 mL)", "- 1/4 metric cup (60 mL)", "− 1 metric cup (250 mL)", "-1 metric cup (250 mL)"]) {
+    const a = fixture();
+    a.ingredients[1].amount = amount;
+    a.steps[5].instruction = `Measure ${amount} of yogurt.`;
+    const normalized = normalizeMetricCupLabels(a);
+    assert.equal(normalized.ingredients[1].amount, amount);
+    assert.equal(normalized.steps[5].instruction, a.steps[5].instruction);
+    assert.throws(() => validateRecipePlan(normalized), error => error.status === 502 && /mixed|positive/i.test(error.validationIssue));
+  }
+  const decimal = fixture();
+  decimal.ingredients[1].amount = "1.25 metric cups (312.5 mL)";
+  assert.equal(normalizeMetricCupLabels(decimal).ingredients[1].amount, decimal.ingredients[1].amount);
+  assert.doesNotThrow(() => validateRecipePlan(decimal));
 });
 
 test("compact units and hard measuring vocabulary receive explicit explanations", () => {

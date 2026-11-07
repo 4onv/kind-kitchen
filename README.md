@@ -4,6 +4,8 @@ A native cooking companion for adults with developmental disabilities, built for
 
 **The active app is in [`mobile/`](mobile/README.md).** It supports iPhone and Android through Expo Go, with build profiles for later standalone distribution. The hosted browser preview uses the same app code. The API runs in the cloud and connects automatically; end users do not need a laptop or pairing code.
 
+[Open the web preview](https://kind-kitchen-communihacks.xuechuifengxiaoxiami.chatgpt.site) · [Phone preview releases](https://expo.dev/accounts/4onv/projects/kind-kitchen). Use Expo Go with SDK 58 support. The iPhone preview and natural voice have been confirmed on the user's phone; App Store distribution is not yet configured.
+
 ## What the phone app does
 
 - Four starter recipes with 67 small steps, plus Gemini recipe requests that create new guided recipes with ingredient checklists and plain-language explanations.
@@ -48,7 +50,7 @@ Tests cover recipe references, helper gates, measurements, API authentication, v
 
 ## Current boundaries
 
-This is a development prototype with starter recipes, Gemini-created recipe drafts, real sourced photographs, and spoken instructions. It does not yet provide unrestricted recipe imports, real demonstration videos, speech commands, cloud accounts, or background timer notifications. App Store signing and submission have not been performed. A live Gemini request produced a validated banana-yogurt guide; other requests failed validation, timed out, or returned provider errors. Live generation is not yet consistently reliable. Starter and saved recipes remain usable. Natural voice requires ElevenLabs credentials on the server; the phone voice works without them.
+This is a development prototype with starter recipes, Gemini-created recipe drafts, real sourced photographs, and spoken instructions. It does not yet provide unrestricted recipe imports, real demonstration videos, speech commands, cloud accounts, or background timer notifications. App Store signing and submission have not been performed. Live Gemini requests have produced validated banana-yogurt, pasta, and taco guides. Ordinary meat dishes use clearly disclosed fully cooked ingredients; unsupported cooking methods remain restricted. Provider outages or drafts that fail instruction checks can still prevent generation. Starter and locally saved recipes remain usable. ElevenLabs narration is connected; the phone voice also works offline.
 
 Recipes and accessibility need partner review and testing with intended users before independent real-world cooking. An in-app acknowledgement cannot verify that a helper is present. UI text addresses adults respectfully and supports choice and independence.
 

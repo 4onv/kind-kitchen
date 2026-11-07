@@ -10,7 +10,7 @@ The native app calls `/api/mobile` on the deployed HTTPS site. It needs no lapto
 - Optional `MOBILE_ALLOWED_ORIGINS`: exact browser origins, comma-separated. Native requests need no Origin. The site's own origin is permitted.
 - Emergency controls: `MOBILE_API_DISABLED=true` disables the entire cloud API; `MOBILE_PAID_API_DISABLED=true` disables recipe/voice calls while keeping session and connection checks available.
 
-Missing D1, missing signing secrets, database errors, or exhausted limits fail closed before any paid call. This implementation has not deployed or configured real secrets.
+Missing D1, missing signing secrets, database errors, or exhausted limits fail closed before any paid call. The public demo is deployed with runtime secrets; see `../docs/VALIDATION.md` for live verification evidence.
 
 ## Mobile contract
 
