@@ -1,0 +1,86 @@
+[
+  {
+    "id": "drain",
+    "title": "Drain",
+    "description": "Let liquid run away while the food stays in a colander. A colander is a bowl with holes.",
+    "visual": "rinse",
+    "tip": "Set the colander in the sink so liquid goes down the drain."
+  },
+  {
+    "id": "rinse",
+    "title": "Rinse",
+    "description": "Run clean, cool water over food to wash it. Do not use soap on food.",
+    "visual": "rinse",
+    "tip": "Use a gentle stream of running water, not water collected in the sink."
+  },
+  {
+    "id": "mash",
+    "title": "Mash",
+    "description": "Press soft food with a fork so it breaks into smaller pieces.",
+    "visual": "mash",
+    "tip": "Keep the bowl flat on the table and press against its bottom."
+  },
+  {
+    "id": "stir",
+    "title": "Stir",
+    "description": "Move a spoon around inside a bowl to mix the food together.",
+    "visual": "mix",
+    "tip": "Move slowly so the food stays in the bowl."
+  },
+  {
+    "id": "spread",
+    "title": "Spread",
+    "description": "Use the back of a spoon to move a soft topping across bread or a pita.",
+    "visual": "spread",
+    "tip": "Move a little at a time. You do not need a sharp knife."
+  },
+  {
+    "id": "fold",
+    "title": "Fold a wrap",
+    "description": "Lift an edge of the tortilla and bring it over the filling.",
+    "visual": "fold",
+    "tip": "For these wraps, fold the bottom up first, then bring both sides inward."
+  },
+  {
+    "id": "preheat",
+    "title": "Preheat",
+    "description": "Turn an oven on and wait for it to reach the temperature in the recipe before adding food.",
+    "visual": "heat",
+    "tip": "Ask your trusted helper to operate the oven and check its temperature."
+  },
+  {
+    "id": "oven-mitt",
+    "title": "Oven mitt",
+    "description": "A thick glove made for handling hot cookware. It must be dry and in good condition.",
+    "visual": "heat",
+    "tip": "Your trusted helper wears dry oven mitts to move hot trays. A dish towel is not a substitute in this recipe."
+  },
+  {
+    "id": "tablespoon",
+    "title": "Tablespoon",
+    "description": "A measuring spoon marked 15 mL or tbsp. Two tablespoons hold 30 mL.",
+    "visual": "measure",
+    "tip": "Use the measuring spoon, not an ordinary eating spoon. The drawing is not actual size."
+  },
+  {
+    "id": "teaspoon",
+    "title": "Teaspoon",
+    "description": "A small measuring spoon marked 5 mL or tsp. It is smaller than a tablespoon.",
+    "visual": "measure",
+    "tip": "Check the number on the spoon. Three 5 mL teaspoons hold the same amount as one 15 mL tablespoon."
+  },
+  {
+    "id": "cup",
+    "title": "Metric cup",
+    "description": "For these recipes, one metric cup is 250 mL. Half a metric cup is 125 mL.",
+    "visual": "cup",
+    "tip": "Use a measuring cup with millilitre marks, not a drinking cup. Put it on a flat surface and read the mark at eye level. The drawing is not actual size."
+  },
+  {
+    "id": "colander",
+    "title": "Colander",
+    "description": "A bowl with holes. Water passes through the holes while the food stays inside.",
+    "visual": "rinse",
+    "tip": "Set it securely in the sink before pouring anything into it."
+  }
+]

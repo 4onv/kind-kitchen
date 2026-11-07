@@ -1,0 +1,800 @@
+[
+  {
+    "id": "rainbow-chickpea-wraps",
+    "title": "Rainbow Chickpea Wraps",
+    "description": "Make two no-stove wraps with chickpeas, yogurt, carrot, and lettuce.",
+    "minutes": 20,
+    "servings": 2,
+    "category": "No-cook",
+    "color": "#E6EBD7",
+    "emoji": "🌯",
+    "tags": [
+      "no-cook",
+      "lunch",
+      "chickpeas",
+      "wrap",
+      "carrot"
+    ],
+    "allergens": [
+      "Wheat",
+      "Milk"
+    ],
+    "ingredients": [
+      {
+        "id": "chickpeas",
+        "name": "Canned cooked chickpeas",
+        "amount": "1 can (425 g, including liquid)",
+        "emoji": "🫘"
+      },
+      {
+        "id": "yogurt",
+        "name": "Plain yogurt",
+        "amount": "2 tablespoons (30 mL)",
+        "emoji": "🥣"
+      },
+      {
+        "id": "carrot",
+        "name": "Pre-washed, ready-to-eat shredded carrot",
+        "amount": "1 small pack (100 g)",
+        "emoji": "🥕"
+      },
+      {
+        "id": "lettuce",
+        "name": "Lettuce leaves",
+        "amount": "4 leaves",
+        "emoji": "🥬"
+      },
+      {
+        "id": "tortillas",
+        "name": "Wheat tortillas",
+        "amount": "2 large tortillas",
+        "emoji": "🫓"
+      }
+    ],
+    "tools": [
+      "Sink with running water and soap",
+      "Clean towel or paper towels",
+      "Can opener, used by your helper",
+      "Colander",
+      "Clean mixing bowl",
+      "Fork",
+      "15 mL measuring tablespoon",
+      "Spoon",
+      "Two clean plates"
+    ],
+    "steps": [
+      {
+        "id": "wraps-wash",
+        "title": "Wash your hands",
+        "instruction": "Wash your hands with soap and running water for at least 20 seconds.",
+        "visual": "wash",
+        "terms": [],
+        "timer": 20
+      },
+      {
+        "id": "wraps-colander",
+        "title": "Put the colander in the sink",
+        "instruction": "Set the clean colander flat in the empty sink.",
+        "visual": "rinse",
+        "terms": [
+          "colander"
+        ]
+      },
+      {
+        "id": "wraps-can",
+        "title": "Ask for help with the can",
+        "instruction": "Ask your helper to empty the chickpeas into the colander. Your helper opens the can and handles the sharp lid.",
+        "visual": "rinse",
+        "terms": [
+          "colander"
+        ],
+        "safety": {
+          "title": "Wait for your helper",
+          "message": "The lid and the open can have sharp edges. Your helper must open, empty, and put away the can. Keep your hands away from the lid.",
+          "helper": true
+        }
+      },
+      {
+        "id": "wraps-rinse",
+        "title": "Rinse the chickpeas",
+        "instruction": "Run cool water over the chickpeas in the colander.",
+        "visual": "rinse",
+        "terms": [
+          "rinse",
+          "colander"
+        ]
+      },
+      {
+        "id": "wraps-drain",
+        "title": "Let the water drain",
+        "instruction": "Turn off the tap. Leave the colander in the sink until water stops dripping.",
+        "visual": "rinse",
+        "terms": [
+          "drain",
+          "colander"
+        ]
+      },
+      {
+        "id": "wraps-transfer",
+        "title": "Put the chickpeas in the bowl",
+        "instruction": "Tip the drained chickpeas from the colander into the clean mixing bowl.",
+        "visual": "gather",
+        "terms": [
+          "drain",
+          "colander"
+        ]
+      },
+      {
+        "id": "wraps-mash",
+        "title": "Mash with a fork",
+        "instruction": "Press the chickpeas against the bottom of the bowl with a fork until they break into smaller pieces.",
+        "visual": "mash",
+        "terms": [
+          "mash"
+        ]
+      },
+      {
+        "id": "wraps-measure-first",
+        "title": "Measure one spoon of yogurt",
+        "instruction": "Fill the measuring tablespoon marked 15 mL with yogurt. Make the top flat, not heaped.",
+        "visual": "measure",
+        "terms": [
+          "tablespoon"
+        ]
+      },
+      {
+        "id": "wraps-add-first",
+        "title": "Add that spoon of yogurt",
+        "instruction": "Use the spoon to scrape the measured yogurt into the chickpea bowl.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "wraps-measure-second",
+        "title": "Measure one more spoon",
+        "instruction": "Fill the same 15 mL measuring tablespoon with yogurt again. Make the top flat.",
+        "visual": "measure",
+        "terms": [
+          "tablespoon"
+        ]
+      },
+      {
+        "id": "wraps-add-second",
+        "title": "Add the second spoon",
+        "instruction": "Scrape this yogurt into the chickpea bowl too. You have added 2 tablespoons, or 30 mL, altogether.",
+        "visual": "gather",
+        "terms": [
+          "tablespoon"
+        ]
+      },
+      {
+        "id": "wraps-mix",
+        "title": "Mix the filling",
+        "instruction": "Stir the chickpeas and yogurt together with the spoon.",
+        "visual": "mix",
+        "terms": [
+          "stir"
+        ]
+      },
+      {
+        "id": "wraps-wash-lettuce",
+        "title": "Wash the lettuce",
+        "instruction": "Hold the four lettuce leaves under cool running water. Use water only, not soap.",
+        "visual": "rinse",
+        "terms": [
+          "rinse"
+        ]
+      },
+      {
+        "id": "wraps-dry-lettuce",
+        "title": "Dry the lettuce",
+        "instruction": "Gently pat the leaves dry with a clean towel or paper towel.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "wraps-plates",
+        "title": "Put the tortillas on plates",
+        "instruction": "Lay one tortilla flat on each of the two clean plates.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "wraps-lettuce",
+        "title": "Add the lettuce",
+        "instruction": "Put two lettuce leaves down the middle of each tortilla. Leave the edges clear.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "wraps-fill",
+        "title": "Add the chickpea filling",
+        "instruction": "Spoon half of the chickpea mixture onto the lettuce on each tortilla.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "wraps-carrot",
+        "title": "Add the carrot",
+        "instruction": "Share the ready-to-eat shredded carrot from the 100 g pack between the two tortillas.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "wraps-fold-bottom",
+        "title": "Fold the bottom up",
+        "instruction": "Lift the bottom edge of each tortilla up over the lower part of its filling.",
+        "visual": "fold",
+        "terms": [
+          "fold"
+        ]
+      },
+      {
+        "id": "wraps-fold-sides",
+        "title": "Close your wraps",
+        "instruction": "Bring the left and right sides of each tortilla over the filling. Your wraps are ready to eat.",
+        "visual": "fold",
+        "terms": [
+          "fold"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "banana-yogurt-bowl",
+    "title": "Banana Yogurt Bowl",
+    "description": "A soft banana-and-yogurt breakfast. No knife or stove needed.",
+    "minutes": 10,
+    "servings": 1,
+    "category": "Breakfast",
+    "color": "#F0E7D4",
+    "emoji": "🍌",
+    "tags": [
+      "breakfast",
+      "banana",
+      "yogurt",
+      "no-cook"
+    ],
+    "allergens": [
+      "Milk"
+    ],
+    "ingredients": [
+      {
+        "id": "banana",
+        "name": "Ripe banana",
+        "amount": "1 medium banana",
+        "emoji": "🍌"
+      },
+      {
+        "id": "yogurt",
+        "name": "Plain yogurt",
+        "amount": "1/2 metric cup (125 mL)",
+        "emoji": "🥣"
+      }
+    ],
+    "tools": [
+      "Sink with running water and soap",
+      "Clean towel",
+      "Clean bowl",
+      "Measuring cup with a 125 mL mark",
+      "Spoon"
+    ],
+    "steps": [
+      {
+        "id": "bowl-wash",
+        "title": "Wash your hands",
+        "instruction": "Wash your hands with soap and running water for at least 20 seconds.",
+        "visual": "wash",
+        "terms": [],
+        "timer": 20
+      },
+      {
+        "id": "bowl-dry",
+        "title": "Dry your hands",
+        "instruction": "Dry your hands with a clean towel.",
+        "visual": "wash",
+        "terms": []
+      },
+      {
+        "id": "bowl-set",
+        "title": "Set out a bowl",
+        "instruction": "Put one clean bowl on a flat table or counter.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "bowl-peel",
+        "title": "Peel the banana",
+        "instruction": "Pull the peel down with your fingers until the banana is uncovered.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "bowl-break",
+        "title": "Put banana pieces in the bowl",
+        "instruction": "Break small pieces from the banana with your fingers, letting each piece fall into the bowl.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "bowl-measure",
+        "title": "Measure the yogurt",
+        "instruction": "Spoon yogurt into the measuring cup up to its 125 mL mark. That is half a metric cup.",
+        "visual": "cup",
+        "terms": [
+          "cup"
+        ]
+      },
+      {
+        "id": "bowl-add",
+        "title": "Add the yogurt",
+        "instruction": "Scrape all the measured yogurt from the cup into the banana bowl.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "bowl-stir",
+        "title": "Mix your breakfast",
+        "instruction": "Stir the banana and yogurt together with the spoon.",
+        "visual": "mix",
+        "terms": [
+          "stir"
+        ]
+      },
+      {
+        "id": "bowl-fridge",
+        "title": "Put unused yogurt away",
+        "instruction": "Close the yogurt container and put it back in the refrigerator.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "bowl-serve",
+        "title": "Enjoy your bowl",
+        "instruction": "Eat your banana yogurt bowl with a spoon, at your own pace.",
+        "visual": "serve",
+        "terms": []
+      }
+    ]
+  },
+  {
+    "id": "cucumber-cream-cheese-sandwich",
+    "title": "Cucumber Cream-Cheese Sandwich",
+    "description": "Build a cool sandwich. A trusted helper cuts the cucumber.",
+    "minutes": 15,
+    "servings": 1,
+    "category": "No-cook",
+    "color": "#E9E2EE",
+    "emoji": "🥪",
+    "tags": [
+      "lunch",
+      "no-cook",
+      "cucumber",
+      "sandwich",
+      "helper"
+    ],
+    "allergens": [
+      "Wheat",
+      "Milk"
+    ],
+    "ingredients": [
+      {
+        "id": "bread",
+        "name": "Wheat bread",
+        "amount": "2 slices",
+        "emoji": "🍞"
+      },
+      {
+        "id": "cream-cheese",
+        "name": "Cream cheese",
+        "amount": "2 tablespoons (30 mL)",
+        "emoji": "🧀"
+      },
+      {
+        "id": "cucumber",
+        "name": "Small cucumber",
+        "amount": "1; use 6 thin slices cut by your helper",
+        "emoji": "🥒"
+      }
+    ],
+    "tools": [
+      "Sink with running water and soap",
+      "Clean towel",
+      "Clean cutting board",
+      "Damp clean cloth for under the board",
+      "Kitchen knife, used by your helper",
+      "15 mL measuring tablespoon",
+      "Spoon for spreading",
+      "Clean plate",
+      "Container for leftover cucumber"
+    ],
+    "steps": [
+      {
+        "id": "sandwich-wash",
+        "title": "Wash your hands",
+        "instruction": "Wash your hands with soap and running water for at least 20 seconds.",
+        "visual": "wash",
+        "terms": [],
+        "timer": 20
+      },
+      {
+        "id": "sandwich-dry",
+        "title": "Dry your hands",
+        "instruction": "Dry your hands with a clean towel.",
+        "visual": "wash",
+        "terms": []
+      },
+      {
+        "id": "sandwich-rinse",
+        "title": "Wash the cucumber",
+        "instruction": "Rub the cucumber gently under cool running water. Use water only, not soap.",
+        "visual": "rinse",
+        "terms": [
+          "rinse"
+        ]
+      },
+      {
+        "id": "sandwich-dry-cucumber",
+        "title": "Dry the cucumber",
+        "instruction": "Pat the cucumber dry with a clean towel.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "sandwich-board",
+        "title": "Ask your helper to set up",
+        "instruction": "Ask your helper to put the clean cutting board on a damp cloth so it does not slide.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "sandwich-cut",
+        "title": "Let your helper cut",
+        "instruction": "Ask your helper to cut six thin cucumber slices on the board. Watch from a safe distance.",
+        "visual": "cut",
+        "terms": [],
+        "safety": {
+          "title": "Only your helper uses the knife",
+          "message": "Keep your hands away from the board while the knife is in use. Wait until your helper has finished cutting. This picture does not teach knife technique.",
+          "helper": true
+        }
+      },
+      {
+        "id": "sandwich-knife-away",
+        "title": "Wait for the knife to be put away",
+        "instruction": "Ask your helper to put the knife safely out of the way before you collect the slices.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "sandwich-bread",
+        "title": "Set out the bread",
+        "instruction": "Lay the two bread slices next to each other on your clean plate.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "sandwich-measure-first",
+        "title": "Measure one spoon of cream cheese",
+        "instruction": "Fill the measuring tablespoon marked 15 mL with cream cheese. Make the top flat.",
+        "visual": "measure",
+        "terms": [
+          "tablespoon"
+        ]
+      },
+      {
+        "id": "sandwich-add-first",
+        "title": "Put it on the bread",
+        "instruction": "Use your spreading spoon to scrape the cream cheese onto one bread slice.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "sandwich-measure-second",
+        "title": "Measure one more spoon",
+        "instruction": "Fill the 15 mL measuring tablespoon with cream cheese again. Make the top flat.",
+        "visual": "measure",
+        "terms": [
+          "tablespoon"
+        ]
+      },
+      {
+        "id": "sandwich-add-second",
+        "title": "Add it to the same slice",
+        "instruction": "Scrape this cream cheese onto the same bread slice. You have added 2 tablespoons, or 30 mL, altogether.",
+        "visual": "gather",
+        "terms": [
+          "tablespoon"
+        ]
+      },
+      {
+        "id": "sandwich-spread",
+        "title": "Spread the cream cheese",
+        "instruction": "Move the back of the spoon gently over the cream cheese to spread it across the bread.",
+        "visual": "spread",
+        "terms": [
+          "spread"
+        ]
+      },
+      {
+        "id": "sandwich-cucumber",
+        "title": "Add six cucumber slices",
+        "instruction": "Place the six cucumber slices on top of the cream cheese.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "sandwich-close",
+        "title": "Close the sandwich",
+        "instruction": "Lift the plain bread slice and place it on top of the cucumber.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "sandwich-fridge",
+        "title": "Put unused ingredients away",
+        "instruction": "Put the closed cream-cheese container and covered leftover cucumber in the refrigerator.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "sandwich-serve",
+        "title": "Enjoy your sandwich",
+        "instruction": "Your sandwich is ready to eat. Ask for help if you need it divided into smaller pieces.",
+        "visual": "serve",
+        "terms": []
+      }
+    ]
+  },
+  {
+    "id": "warm-pita-pizza",
+    "title": "Warm Pita Pizza",
+    "description": "Top a ready-to-eat pita with sauce and cheese. A helper handles the oven.",
+    "minutes": 25,
+    "servings": 1,
+    "category": "Warm meals",
+    "color": "#F3DDD0",
+    "emoji": "🍕",
+    "tags": [
+      "warm",
+      "lunch",
+      "pizza",
+      "pita",
+      "helper"
+    ],
+    "allergens": [
+      "Wheat",
+      "Milk"
+    ],
+    "ingredients": [
+      {
+        "id": "pita",
+        "name": "Ready-to-eat wheat pita bread",
+        "amount": "1 pita; not raw dough",
+        "emoji": "🫓"
+      },
+      {
+        "id": "tomato-sauce",
+        "name": "Ready-to-eat pizza sauce",
+        "amount": "2 tablespoons (30 mL)",
+        "emoji": "🍅"
+      },
+      {
+        "id": "mozzarella",
+        "name": "Ready-to-eat mozzarella slices",
+        "amount": "2 thin slices",
+        "emoji": "🧀"
+      }
+    ],
+    "tools": [
+      "Sink with running water and soap",
+      "Clean towel",
+      "Oven, operated by your helper",
+      "Dry oven mitts, used by your helper",
+      "Cool baking tray",
+      "15 mL measuring tablespoon",
+      "Spoon for spreading",
+      "Heat-safe surface",
+      "Spatula, used by your helper",
+      "Clean plate"
+    ],
+    "steps": [
+      {
+        "id": "pizza-wash",
+        "title": "Wash your hands",
+        "instruction": "Wash your hands with soap and running water for at least 20 seconds.",
+        "visual": "wash",
+        "terms": [],
+        "timer": 20
+      },
+      {
+        "id": "pizza-dry",
+        "title": "Dry your hands",
+        "instruction": "Dry your hands with a clean towel.",
+        "visual": "wash",
+        "terms": []
+      },
+      {
+        "id": "pizza-preheat",
+        "title": "Ask your helper to preheat",
+        "instruction": "Ask your helper to turn the oven on to 180°C and wait for it to reach that temperature.",
+        "visual": "heat",
+        "terms": [
+          "preheat"
+        ],
+        "safety": {
+          "title": "Your helper operates the oven",
+          "message": "Only your helper touches the controls, door, and trays. Keep clear of the oven. Use ready-to-eat ingredients only; this recipe does not cook raw meat or dough.",
+          "helper": true
+        }
+      },
+      {
+        "id": "pizza-tray",
+        "title": "Set out a cool tray",
+        "instruction": "Put the cool baking tray on a flat work surface, away from the hot oven.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "pizza-pita",
+        "title": "Put the pita on the tray",
+        "instruction": "Lay the pita bread flat in the middle of the cool tray.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "pizza-measure-first",
+        "title": "Measure one spoon of sauce",
+        "instruction": "Fill the measuring tablespoon marked 15 mL with pizza sauce. Make the top flat.",
+        "visual": "measure",
+        "terms": [
+          "tablespoon"
+        ]
+      },
+      {
+        "id": "pizza-add-first",
+        "title": "Put the sauce on the pita",
+        "instruction": "Use the spreading spoon to scrape the measured sauce onto the pita.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "pizza-measure-second",
+        "title": "Measure one more spoon",
+        "instruction": "Fill the 15 mL measuring tablespoon with pizza sauce again.",
+        "visual": "measure",
+        "terms": [
+          "tablespoon"
+        ]
+      },
+      {
+        "id": "pizza-add-second",
+        "title": "Add the second spoon",
+        "instruction": "Scrape this sauce onto the pita too. You have added 2 tablespoons, or 30 mL, altogether.",
+        "visual": "gather",
+        "terms": [
+          "tablespoon"
+        ]
+      },
+      {
+        "id": "pizza-spread",
+        "title": "Spread the sauce",
+        "instruction": "Use the back of the spoon to spread sauce across the pita, leaving a small clear edge.",
+        "visual": "spread",
+        "terms": [
+          "spread"
+        ]
+      },
+      {
+        "id": "pizza-cheese",
+        "title": "Add the cheese",
+        "instruction": "Lay the two mozzarella slices over the sauce.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "pizza-fridge",
+        "title": "Put unused ingredients away",
+        "instruction": "Close the sauce and cheese packages and put them back in the refrigerator.",
+        "visual": "gather",
+        "terms": []
+      },
+      {
+        "id": "pizza-load",
+        "title": "Let your helper load the oven",
+        "instruction": "Ask your helper to place the tray in the preheated oven. Stay clear of the oven door.",
+        "visual": "heat",
+        "terms": [
+          "preheat"
+        ],
+        "safety": {
+          "title": "Pause for your helper",
+          "message": "Your helper must put the tray in the oven. Do not reach inside or touch the door.",
+          "helper": true
+        }
+      },
+      {
+        "id": "pizza-check",
+        "title": "Set a reminder for your helper",
+        "instruction": "Start the 8-minute timer to remind your helper to check the pizza. The timer does not mean it is ready or safe to touch.",
+        "visual": "heat",
+        "terms": [],
+        "timer": 480,
+        "safety": {
+          "title": "Your helper stays responsible for the oven",
+          "message": "Start the timer only after your helper has put the tray in safely. Stay clear of the oven. A finished timer is only a reminder to ask your helper to check.",
+          "helper": true
+        }
+      },
+      {
+        "id": "pizza-ready",
+        "title": "Ask your helper to check",
+        "instruction": "Ask your helper to check whether the cheese has melted and the pita is warm. They decide whether it needs more time.",
+        "visual": "heat",
+        "terms": [],
+        "safety": {
+          "title": "Your helper checks the oven",
+          "message": "Your helper handles the oven door. Stay back while they check the pizza.",
+          "helper": true
+        }
+      },
+      {
+        "id": "pizza-remove",
+        "title": "Let your helper remove the tray",
+        "instruction": "Ask your helper to use dry oven mitts to set the tray on the heat-safe surface.",
+        "visual": "heat",
+        "terms": [
+          "oven-mitt"
+        ],
+        "safety": {
+          "title": "The tray is hot",
+          "message": "Your helper removes and carries the tray. Do not touch the tray or the food yet.",
+          "helper": true
+        }
+      },
+      {
+        "id": "pizza-off",
+        "title": "Ask your helper to turn the oven off",
+        "instruction": "Ask your helper to switch the oven off.",
+        "visual": "heat",
+        "terms": [],
+        "safety": {
+          "title": "The oven stays hot after switching off",
+          "message": "Only your helper touches the oven controls. Keep clear of the door and tray.",
+          "helper": true
+        }
+      },
+      {
+        "id": "pizza-cool",
+        "title": "Wait for the pizza to cool",
+        "instruction": "Leave the pizza alone while it cools. Ask your helper to check that it is comfortable to eat; a timer cannot confirm this.",
+        "visual": "heat",
+        "terms": [],
+        "safety": {
+          "title": "The pizza and tray may still be hot",
+          "message": "Keep your hands away while the food cools. Your helper must check its temperature before serving. Do not use a fixed waiting time as proof that it is safe.",
+          "helper": true
+        }
+      },
+      {
+        "id": "pizza-plate",
+        "title": "Let your helper serve it",
+        "instruction": "After checking the temperature, your helper uses a spatula to move the pizza to your clean plate.",
+        "visual": "serve",
+        "terms": [],
+        "safety": {
+          "title": "Check the temperature before serving",
+          "message": "Wait for your helper to confirm the pizza is cool enough to eat. The tray may still be hot.",
+          "helper": true
+        }
+      },
+      {
+        "id": "pizza-eat",
+        "title": "Enjoy your pizza",
+        "instruction": "Eat at your own pace. Ask your helper to divide the pizza into smaller pieces if you need that.",
+        "visual": "serve",
+        "terms": []
+      }
+    ]
+  }
+]

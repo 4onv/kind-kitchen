@@ -1,50 +1,53 @@
 # Kind Kitchen
 
-CommuniHacks 2026, problem #21: an accessible cooking companion for Parents for Community Living.
+A native cooking companion for adults with developmental disabilities, built for CommuniHacks 2026 problem #21, Parents for Community Living.
 
-## Run locally
+**The active app is in [`mobile/`](mobile/README.md).** It runs on iPhone through Expo Go, with an iOS build configuration for later standalone distribution. The earlier browser prototype is retained in the repository root; its setup is in [the web prototype notes](docs/WEB_PROTOTYPE.md).
 
-Node.js 22.13+ and npm are required.
+## What the phone app does
 
-    npm ci
-    npm run dev
+- Four complete recipes with 67 small steps, ingredient checklists, meal illustrations, and visual cooking guides.
+- One action at a time, tappable explanations of cooking words, teaspoons, tablespoons, and cups.
+- Safety checks before risky actions; knife and hot-oven instructions require a trusted helper acknowledgement.
+- Read-aloud guidance, slower voice, larger instructions, screen-reader labels, and Reduced Motion support.
+- Saved favourites, resumable cooking progress, and foreground timers stored on the device.
+- Gemini-assisted matching within the curated recipe library, with an explicit local-search fallback.
+- ElevenLabs narration adapter with device speech fallback. ElevenLabs credentials are still needed to enable its voice.
 
-Open http://127.0.0.1:5173 .
+## Start developing
 
-## Prototype features
+Use Node.js 22.13+ and npm. In `mobile/`:
 
-- One complete, no-stove rainbow chickpea wrap recipe, ingredient checklist, and six guided steps.
-- Browser text-to-speech with slower narration, larger text, and optional automatic step narration.
-- Tappable cooking terms and a searchable glossary.
-- Countdown timer with pause/reset and an accessible completion message.
-- Progress saved in this browser's local storage; no account or shared recipe database.
-- Facilitator draft review and explicit approval before a recipe reaches the cooking screen.
-- Server-side Gemini adapter with structured output validation. API keys never go in browser code.
+```sh
+npm ci
+npm start
+```
 
-## Enable Gemini
+Install Expo Go on an iPhone on the same Wi-Fi and scan the terminal QR code. See [mobile setup](mobile/README.md) for pairing, troubleshooting, and Apple distribution.
 
-Copy .dev.vars.example to .dev.vars and enter GEMINI_API_KEY locally. Keep this file untracked. Restart the dev server. GEMINI_MODEL defaults to gemini-3.8-flash, following the current Google Interactions API documentation; configure another compatible model if needed.
+Connected features use the dependency-free [`server/`](server/README.md). Copy `server/.env.example` to `server/.env`, configure provider credentials and a separate pairing token, then run from the repository root:
 
-For the hosted Site, set GEMINI_API_KEY as a secret runtime environment variable through Sites. Local secrets are not deployed automatically. Requests use Google's Interactions REST API with JSON-schema output. Live calls have not been validated without a key.
+```sh
+node --env-file=server/.env server/index.mjs
+```
 
-The prepared example draft is clearly labelled and works without Gemini. AI drafts require human review of all quantities, temperatures, allergens, and safety instructions. This prototype is not a substitute for supervised accessibility testing with the partner. It has no videos, camera recognition, ElevenLabs, or Cloudinary integration yet; narration uses the browser's built-in speech engine.
+Provider keys stay on the server. Never commit `.env` files or put provider keys into `EXPO_PUBLIC_*` variables. The mobile app stores its separate development pairing token in SecureStore. Production distribution needs HTTPS and per-user authentication.
 
 ## Checks
 
-    node --experimental-strip-types --test tests/recipe.test.mjs
-    node node_modules/typescript/bin/tsc --noEmit
-    npm run build
+```sh
+cd mobile
+npm run check
+npm test
+npx expo export --platform all
+```
 
-Tests cover recipe validation, malformed provider responses, quotas, and server-side credential handling using a stubbed provider. Browser automation was unavailable in the authoring environment; visual and interactive QA still needs a manual pass.
+Tests cover recipe references, helper gates, measurements, API authentication, validation, rate limits, provider fallbacks, and narration caching.
 
-## Demo
+## Current boundaries
 
-1. Check off ingredients and choose Let's make this.
-2. Start the handwashing timer and try narration.
-3. Advance to the chickpea step and tap drain or colander.
-4. Complete all six steps.
-5. Open For facilitators, then Open example draft. Review and approve it.
+This is a development prototype with a curated library, illustrated animations, and spoken instructions. It does not yet provide unrestricted recipe imports, real demonstration videos, speech commands, cloud accounts, or background timer notifications. App Store signing and submission have not been performed. Gemini's key/model check succeeded during development, but live generation returned service errors/timeouts; local search remains usable. ElevenLabs live playback awaits credentials.
 
-## Implementation
+Recipes and accessibility need partner review and testing with intended users before independent real-world cooking. An in-app acknowledgement cannot verify that a helper is present. UI text addresses adults respectfully and supports choice and independence.
 
-React/TypeScript using the Sites Vinext starter, Cloudflare Worker server routes, Zod validation, Lucide icons, and original SVG illustration. Copilot assisted with the initial typed recipe and glossary data; the main implementation and integration were reviewed separately. The hosted Site is private to its owner by default.
+Copilot assisted with recipe and glossary data. The resulting content, safety gates, native app, and provider integration were reviewed and checked separately.

@@ -1,0 +1,49 @@
+[
+  {
+    "id": "rainbow-chickpea-wraps",
+    "title": "Rainbow Chickpea Wraps",
+    "description": "Make two no-stove wraps with chickpeas, yogurt, carrot, and lettuce.",
+    "tags": [
+      "no-cook",
+      "lunch",
+      "chickpeas",
+      "wrap",
+      "carrot"
+    ]
+  },
+  {
+    "id": "banana-yogurt-bowl",
+    "title": "Banana Yogurt Bowl",
+    "description": "A soft banana-and-yogurt breakfast. No knife or stove needed.",
+    "tags": [
+      "breakfast",
+      "banana",
+      "yogurt",
+      "no-cook"
+    ]
+  },
+  {
+    "id": "cucumber-cream-cheese-sandwich",
+    "title": "Cucumber Cream-Cheese Sandwich",
+    "description": "Build a cool sandwich. A trusted helper cuts the cucumber.",
+    "tags": [
+      "lunch",
+      "no-cook",
+      "cucumber",
+      "sandwich",
+      "helper"
+    ]
+  },
+  {
+    "id": "warm-pita-pizza",
+    "title": "Warm Pita Pizza",
+    "description": "Top a ready-to-eat pita with sauce and cheese. A helper handles the oven.",
+    "tags": [
+      "warm",
+      "lunch",
+      "pizza",
+      "pita",
+      "helper"
+    ]
+  }
+]

@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "Kind Kitchen",
+    "slug": "kind-kitchen",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ca.kindkitchen.app",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Connect to your Kind Kitchen development server on the same Wi-Fi network."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#365D46",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "ca.kindkitchen.app"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "scheme": "kindkitchen",
+    "plugins": [
+      "expo-audio",
+      "expo-secure-store",
+      "expo-asset"
+    ]
+  }
+}

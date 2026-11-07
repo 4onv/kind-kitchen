@@ -42,6 +42,8 @@
     "**/*.mts"
   ],
   "exclude": [
+    "mobile",
+    "server",
     "node_modules",
     "examples",
     "dist",
