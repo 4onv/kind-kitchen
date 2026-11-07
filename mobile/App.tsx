@@ -569,7 +569,7 @@ function Kitchen() {
               : "This is taking longer than expected",
           message:
             error instanceof TypeError
-              ? "Keep this phone and the computer on the same Wi-Fi. Your ready recipes still work."
+              ? "Check your internet connection. Your ready recipes still work."
               : error instanceof Error && error.name !== "AbortError"
                 ? error.message
                 : "Your meal is still in the search box. Try again, or choose a ready recipe.",
