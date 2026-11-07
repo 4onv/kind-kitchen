@@ -12,6 +12,8 @@ Native React Native + Expo app for iPhone, iPad and Android. The app is in `mobi
 
 The recipe library, guides, favourites, saved progress, and device voice work without the API server. Device speech on iPhone may require Silent Mode to be off.
 
+Published EAS previews in Expo Go require the project owner or membership in the owning Expo organization. Testers can use the Viewer role and must accept their invitation, then sign into Expo Go with that member account. Public asset URLs do not remove this Expo Go restriction. Standalone test builds use a different distribution process. See [Expo's access policy](https://expo.dev/changelog/expo-go-loading-changes-may-2026).
+
 ## Automatic online connection
 
 The published app uses the HTTPS API at `/api/mobile` on the Kind Kitchen hosted site. It obtains and renews a short-lived session automatically, stored in SecureStore on the phone. No helper laptop, pairing code, provider key, or same-Wi-Fi requirement is part of the published app. `EXPO_PUBLIC_API_URL` can override the service address for developers; never put provider keys in Expo variables. Configure Gemini and ElevenLabs only as server runtime secrets. See `../server/CLOUD.md` for deployment, quotas, and session handling.
@@ -27,6 +29,7 @@ Natural voice sends text through the hosted authenticated `/narrate` endpoint to
 - Mandatory acknowledgement before risky instructions, with a trusted helper for knives and heat. This acknowledgement cannot verify that a helper is physically present.
 - Real bundled photographs with visible source credits and an enlarged photo view. Tool-reference images and representative food examples are labelled clearly; they are not step-demonstration videos. See PHOTO_CREDITS.md.
 - Larger instructions, slower voice, replay/stop, screen-reader labels, large touch targets, foreground countdowns, and cooking screen-awake support.
+- Learn includes offline skill search across saved titles, explanations and tips, including related words such as chop/knife and strain/drain. Results retain the picture, explanation and Read this to me action.
 - Timers use elapsed wall time and play a bundled offline chime at zero. Start Timer unlocks web audio; pause, reset, dismissal, or navigation stops the chime. Keep the app open while timing: these are foreground timers, without background notifications or restoration after app closure. A timer does not establish food readiness.
 - Local recipe storage; no caregiver accounts, cloud recipe sync, or unrestricted recipe imports. The server stores hashed usage counters to limit the public demo.
 

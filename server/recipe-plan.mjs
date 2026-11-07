@@ -125,6 +125,46 @@ function containsUnsupportedPreparation(text) {
 }
 const hazards =
   /\b(?:knife|knives|sharp|chop(?:s|ped|ping)?|cut(?:s|ting)?|slic(?:e|es|ed|ing)|dic(?:e|ed|ing)|minc(?:e|ed|ing)|grat(?:e|ed|ing|er)|peeler|oven|stove|hob|burner|preheat|reheat|heat|hot|boil(?:ed|ing)?|simmer(?:ing)?|steam(?:ing)?|bake|baking|roast(?:ing)?|fry|frying|saut[eé]|microwave|toast(?:er|ing)?|blender|processor|can opener|open (?:the |a )?can|plug|unplug|electrical)\b/i;
+// Warm cooked food/cookware may still burn. Exempt only the exact water phrases
+// used for washing; do not depend on a finite list of food names.
+const warmHandling = /\bwarm(?:ed)?\b/i;
+const helperAction = "(?:puts?|places?|turns?|switch(?:es)?|lifts?|pours?|tips?|drains?|cuts?|chops?|slices?|dices?|minces?|grates?|peels?|opens?|closes?|measures?|uses?|holds?|stirs?|mix(?:es)?|returns?|preheats?|reheats?|looks?|controls?|microwaves?|toasts?|watches?|monitors?|checks?|inserts?|reads?|handles?|moves?|carries|carry|transfers?|shakes?|scoops?|serves?|divides?|fills?|adds?|heats?|cooks?|boils?|bakes?|removes?|takes?|washes?|rinses?|dries|dry|scrubs?|cleans?|wears?|confirms?|sets?|plugs?|unplugs?|press(?:es)?|slides?)";
+const helperActor = new RegExp("\\b(?:(?:your|the|a) (?:trusted )?)?helper\\s+(?:(?:must|will|can|should)\\s+)?(?:(?:carefully|slowly|gently|safely|completely)\\s+)*" + helperAction + "\\b|\\bask (?:your|the|a) (?:trusted )?helper to\\s+(?:(?:carefully|slowly|gently|safely)\\s+)*" + helperAction + "\\b", "i");
+const cleanupTools = /\b(?:tools?|cups?|spoons?|pots?|pans?|dishes|bowls?|utensils?|colanders?|skillets?|spatulas?|plates?|forks?)\b/i;
+function riskyStep(step) {
+  const text = `${step.title || ""} ${step.instruction || ""}`;
+  return ["cut", "heat"].includes(step.visual) ||
+    hazards.test(text.replace(/\boven mitts?\b/gi, "")) ||
+    warmHandling.test(text.replace(/\bwarm (?:running |tap |clean |soapy )*water\b/gi, ""));
+}
+function instructionIssues(steps) {
+  const issues = [];
+  for (const [i, step] of steps.entries()) {
+    if (!step || typeof step.instruction !== "string") continue;
+    const text = step.instruction;
+    const label = `Step ${i + 1}`;
+    if (riskyStep(step) || step.safety?.helper === true) {
+      if (step.safety?.helper !== true)
+        issues.push(`${label}: hot, warm food/cookware, sharp or appliance handling needs its own safety object with helper:true.`);
+      if (!helperActor.test(text) || /\bhelper (?:watches|monitors) (?:you|the learner)\b/i.test(text))
+        issues.push(`${label}: name the helper as the actor in the instruction itself, for example "Your helper pours...", "Ask your helper to pour...", or "Wait ... while your helper watches...". A helper warning or mere assistance does not assign the action to the helper.`);
+      if (/\blift(?:s|ing)?\b.+\b(?:pour(?:s|ing)?|drain(?:s|ing)?)\b|\b(?:wears?|puts? on)\b.+\boven mitts?\b.+\b(?:lifts?|pours?|drains?|transfers?|shakes?)\b|\bshakes?\b.+\b(?:transfers?|pours?)\b/i.test(text))
+        issues.push(`${label}: split putting on mitts, lifting/carrying the hot pot, pouring/draining, and shaking/transferring into separate helper-only actions, each with its own helper gate. Keep the learner clear.`);
+    }
+    if (/\b(?:dry|dries|drying)\b.+\b(?:and|then)\s+(?:returns?|stores?|puts?\b.{0,35}\b(?:back|away))\b/i.test(text))
+      issues.push(`${label}: drying and storing/returning tools are two actions. Use a separate drying step and a separate putting-away step.`);
+    const combined = `${step.title || ""} ${text}`;
+    if (cleanupTools.test(combined) && !/\bhands?\b/i.test(text) && /\b(?:wash(?:es|ing)?|scrub(?:s|bing)?)\b/i.test(text) && /\b(?:soap|soapy)\b/i.test(text)) {
+      const later = steps.slice(i + 1);
+      const dry = later.findIndex(s => typeof s?.instruction === "string" && cleanupTools.test(`${s.title || ""} ${s.instruction}`) && /\b(?:dry|dries|drying)\b/i.test(s.instruction));
+      const beforeDry = dry < 0 ? later : later.slice(0, dry);
+      const rinsed = beforeDry.some(s => typeof s?.instruction === "string" && !/\bhands?\b/i.test(s.instruction) && /\brins(?:e|es|ing)\b/i.test(s.instruction) && (cleanupTools.test(s.instruction) || /\bthem\b/i.test(s.instruction)));
+      if (!rinsed)
+        issues.push(`${label}: after washing tools with soap, add a separate step to rinse the soap off with clean water BEFORE drying. Rinsing before washing does not remove the later soap.`);
+    }
+  }
+  return issues;
+}
 const timedAction =
   /\b(?:wait|rest|bake|baking|simmer|roast|microwave|soak|marinate)\b/i;
 const vocabulary = [
@@ -512,6 +552,12 @@ export function validateRecipePlan(input, sources = []) {
       input.steps.length >= 8 &&
       input.steps.length <= 60,
   );
+  // Report the known instruction gaps together so the single correction attempt
+  // can fix the entire draft instead of discovering one omission per request.
+  if (input.steps.some(s => typeof s?.instruction === "string" && containsUnsupportedPreparation(s.instruction)))
+    throw new RecipePlanError(422, unsupported, "The draft contains an unsupported preparation. Adapt the ordinary dish using fully cooked ingredients and a supported method; retain all helper safety gates.");
+  const actionIssues = instructionIssues(input.steps);
+  need(actionIssues.length === 0, actionIssues.slice(0, 10).join("\n"));
   const steps = input.steps.map((s, i) => {
     need(plainObject(s) && visuals.includes(s.visual));
     const title = cleanText(s.title, 100),
@@ -554,10 +600,7 @@ export function validateRecipePlan(input, sources = []) {
         helper: s.safety.helper,
       };
     }
-    if (
-      ["cut", "heat"].includes(s.visual) ||
-      hazards.test(title + " " + instruction)
-    )
+    if (riskyStep(s))
       need(result.safety?.helper === true, `Step ${i + 1}: this hot, sharp or appliance action needs its own safety object with helper:true. The helper performs the action and the learner stays clear. An earlier warning is not enough.`);
     if (containsUnsupportedPreparation(instruction))
       throw new RecipePlanError(422, unsupported, `Step ${i + 1} contains an unsupported cooking method. Adapt the ordinary dish using fully cooked ingredients and a supported preparation; retain all helper safety gates.`);
@@ -661,6 +704,9 @@ export function validateRecipePlan(input, sources = []) {
 }
 
 const outputChecks = `OUTPUT CHECKS: Use only the minimum useful glossary entries, usually 3-8 unfamiliar cooking words, tools or measurements. term-1 through term-30 are AVAILABLE ID choices, NOT thirty required entries. Each chosen glossary ID is unique; steps copy the matching ID. Do not create glossary entries for every step or ordinary actions such as wet hands, gather tools or eat. Explain those actions directly in their instructions. Do not invent metric_cup or underscore IDs.
+Every risky instruction itself names the helper doing the action: "Your helper places the pot on the stove." A warning that says "helper assists" does NOT make the instruction "Place the pot on the stove" acceptable. "Warm pasta", "warm sauce", and "warm cookware" still need helper-only handling and their own gates; calling food warm does not remove a burn risk. Warm running water for handwashing is different.
+For draining, use individual helper-gated screens: "Your helper puts on dry oven mitts." then "Your helper lifts the hot pot to the colander in the sink." then "Your helper slowly pours the hot water and pasta into the colander." Keep the learner away from the sink. Do not combine wearing mitts, lifting/carrying, pouring/draining, shaking, and transferring into one sentence. For cleanup, use separate screens in this order: wash the tools with soap; rinse the soap off the tools with clean running water; dry the tools; put the tools away. A rinse BEFORE a soapy wash does not replace rinsing AFTER that wash. Never combine drying and returning tools to storage.
+Write an appliance-control action alone: "Your helper turns the stove knob to high." Do not append "to boil the water" or "to heat the pan"; the actual heating interval is a separate timed step. A later switching-off/checking step says "after the timer ends", without repeating the previous duration. Numeric seconds/minutes belong only on their own countdown screen.
 Every timed step contains ONLY ONE numeric duration matching timer. Never add "checking every 60 seconds" to a longer countdown: that creates two conflicting timers on one screen. The helper monitors throughout, then checks readiness in a separate next step. Example: "Wait at the table for 8 minutes while your helper watches the cooking pasta" has timer 480 and a helper gate. Do not append another check interval. The same rule applies to water heating and cooling. "Wait while the pasta cooks" with timer 480 is invalid because the instruction omits the duration. A heating interval needs one numeric countdown, not "until boiling" alone.
 Separate measuring, pouring, placing the pot and switching on into individual steps. Name different containers for uncooked pasta and sauce. For stove recipes, a separate helper step turns the stove OFF immediately after the final heating action, BEFORE draining or cooling; never postpone this until serving or eating. Every step handling cooked food or cookware after heating needs its OWN helper gate until a helper has checked it is cool enough. This includes moving drained pasta, stirring sauce into a hot pot, carrying bowls and serving. Repeat "hot" where the hazard remains. The learner does not handle hot food or cookware. Use as many of the available 60 steps as needed for one-action screens.`;
 
@@ -694,12 +740,13 @@ export async function generateRecipePlan(
     );
   const deadline = now() + 120_000;
   try {
-    let model = (config.GEMINI_RECIPE_MODEL || "gemini-flash-latest").replace(
+    // Pin verified model IDs so a moving latest alias cannot silently change behavior.
+    let model = (config.GEMINI_RECIPE_MODEL || "gemini-3.6-flash").replace(
       /^models\//,
       "",
     );
     const fallbackModel = (
-      config.GEMINI_RECIPE_FALLBACK_MODEL ?? "gemini-3.5-flash-lite"
+      config.GEMINI_RECIPE_FALLBACK_MODEL ?? "gemini-3.1-flash-lite"
     ).replace(/^models\//, "");
     if (
       !/^[a-zA-Z0-9._-]+$/.test(model) ||

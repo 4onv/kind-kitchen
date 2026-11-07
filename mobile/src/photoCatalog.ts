@@ -17,6 +17,8 @@ export type KitchenPhoto = {
 const commons = (filename: string) =>
   `https://commons.wikimedia.org/wiki/${encodeURIComponent("File:" + filename)}`;
 const by2 = "https://creativecommons.org/licenses/by/2.0/";
+const by3 = "https://creativecommons.org/licenses/by/3.0/";
+const bysa2 = "https://creativecommons.org/licenses/by-sa/2.0/";
 const bysa3 = "https://creativecommons.org/licenses/by-sa/3.0/";
 const bysa4 = "https://creativecommons.org/licenses/by-sa/4.0/";
 const resized =
@@ -188,6 +190,138 @@ export const photos: Record<string, KitchenPhoto> = {
     changes:
       "Cropped toward the banana and yogurt, resized and JPEG-compressed. No food was generated or retouched.",
   },
+  saucepan: {
+    id: "saucepan",
+    source: require("../assets/photos/saucepan.jpg"),
+    title: "Saucepan with a lid",
+    caption: "Tool reference: a saucepan. Your helper handles hot pots.",
+    description: "A real metal saucepan with a handle and lid. This identifies the tool. Follow your recipe for water, food amounts, heat, and helper support.",
+    author: "Donovan Govan",
+    sourceUrl: commons("Saucepan.jpg"),
+    license: "CC BY-SA 3.0",
+    licenseUrl: bysa3,
+    changes: resized,
+  },
+  boiling: {
+    id: "boiling",
+    source: require("../assets/photos/boiling-water.jpg"),
+    title: "Boiling water",
+    caption: "Photo reference: bubbles in boiling water. Stay back; your helper checks it.",
+    description: "A real close-up of water bubbling in a cooking pot. This shows what boiling can look like. It does not tell you when food is safe or how to handle the hot pot.",
+    author: "Angelsharum",
+    sourceUrl: commons("Water at Boil.jpg"),
+    license: "CC BY-SA 3.0",
+    licenseUrl: bysa3,
+    changes: resized,
+  },
+  pan: {
+    id: "pan",
+    source: require("../assets/photos/frying-pan.jpg"),
+    title: "Frying pan or skillet",
+    caption: "Tool reference: a skillet. Use the amounts in your step.",
+    description: "A real frying pan with a little oil in it. The photo does not show an amount to measure or a heat setting. Your helper handles hot cookware as the recipe says.",
+    author: "Stangoldsmith",
+    sourceUrl: commons("Frying pan.JPG"),
+    license: "CC BY 3.0",
+    licenseUrl: by3,
+    changes: resized,
+  },
+  stirring: {
+    id: "stirring",
+    source: require("../assets/photos/stirring.jpg"),
+    title: "Stirring with a spoon",
+    caption: "Stirring photo example. Your helper handles hot food.",
+    description: "A real hand moving a wooden spoon through tomato sauce in a pot. This is a close-up example of stirring, not the exact food or portion in your recipe. Follow the written instruction and helper safety check.",
+    author: "NativeForeigner",
+    sourceUrl: commons("Bulkpastasauce1.jpg"),
+    license: "CC BY-SA 3.0",
+    licenseUrl: bysa3,
+    changes: "Cropped to the stirring hand, spoon, and sauce; resized and JPEG-compressed. No food or hands were added or retouched.",
+  },
+  thermometer: {
+    id: "thermometer",
+    source: require("../assets/photos/thermometer.jpg"),
+    title: "Checking food with a thermometer",
+    caption: "Photo reference: a food thermometer. Your helper reads the target in your step.",
+    description: "A real digital probe thermometer checking chicken in a pan. This shows the tool in food. Follow the temperature and placement in your recipe; do not use a photo to judge whether your own food is ready.",
+    author: "USDA",
+    sourceUrl: commons("Proper Food Safety Behaviors-Appliences and Thermometers (20120106-OC-AMW-0080).jpg"),
+    license: "Public domain",
+    licenseUrl: commons("Proper Food Safety Behaviors-Appliences and Thermometers (20120106-OC-AMW-0080).jpg") + "#Licensing",
+    changes: resized,
+  },
+  cleanup: {
+    id: "cleanup",
+    source: require("../assets/photos/wash-dishes.jpg"),
+    title: "Washing kitchen tools",
+    caption: "Cleanup photo reference. Let hot tools cool; follow your helper's instructions.",
+    description: "A real kitchen sink used to wash and rinse dishes and cooking tools. This identifies the cleanup area. The photo does not demonstrate how to handle sharp or hot tools.",
+    author: "Quadell",
+    sourceUrl: commons("Hand wash dishes.jpeg"),
+    license: "CC BY-SA 3.0",
+    licenseUrl: bysa3,
+    changes: resized,
+  },
+  dryHands: {
+    id: "dryHands",
+    source: require("../assets/photos/dry-hands.jpg"),
+    title: "Drying hands",
+    caption: "Photo example: drying clean hands with a paper towel.",
+    description: "A real close-up of hands being dried with a paper towel after washing. Use the clean towel or paper towel named in your instruction.",
+    author: "USDA",
+    sourceUrl: commons("Kids Cooking (Team Nutrition) (20210809-FNS-UNC-0003).jpg"),
+    license: "Public domain",
+    licenseUrl: commons("Kids Cooking (Team Nutrition) (20210809-FNS-UNC-0003).jpg") + "#Licensing",
+    changes: resized,
+  },
+  fridge: {
+    id: "fridge",
+    source: require("../assets/photos/refrigerator.jpg"),
+    title: "Refrigerator",
+    caption: "Refrigerator reference. Put away the ingredients named in your step.",
+    description: "A real open refrigerator containing food. This identifies where chilled ingredients are stored. Follow the recipe for which ingredients to put away; the pictured contents are not a shopping list.",
+    author: "W.carter",
+    sourceUrl: commons("Open refrigerator with food at night.jpg"),
+    license: "CC BY-SA 4.0",
+    licenseUrl: bysa4,
+    changes: "Resized and JPEG-compressed. The photographer combined five real exposures for focus and lighting; no generated content.",
+  },
+  pasta: {
+    id: "pasta",
+    source: require("../assets/photos/tomato-pasta.jpg"),
+    title: "Pasta with tomato sauce",
+    caption: "Photo example · your pasta shape and portion may differ",
+    description: "A real plate of spaghetti with tomato sauce. This is a serving example. Use only the ingredients and amounts in your own cooking guide.",
+    author: "Renee Comet / National Cancer Institute",
+    sourceUrl: commons("Pasta (1).jpg"),
+    license: "Public domain",
+    licenseUrl: commons("Pasta (1).jpg") + "#Licensing",
+    changes: resized,
+  },
+  taco: {
+    id: "taco",
+    source: require("../assets/photos/beef-taco.jpg"),
+    title: "Beef taco",
+    caption: "Photo example · toppings differ; follow your ingredient list",
+    description: "A real hard-shell beef taco with lettuce, tomato, sour cream, and cheese. Your guide may use different fillings. The pictured toppings are not extra ingredients to add.",
+    author: "Evan Swigart",
+    sourceUrl: commons("Traditional American taco - Evan Swigart.jpg"),
+    license: "CC BY 2.0",
+    licenseUrl: by2,
+    changes: resized,
+  },
+  kungpao: {
+    id: "kungpao",
+    source: require("../assets/photos/kung-pao.jpg"),
+    title: "Kung Pao chicken",
+    caption: "Photo example · vegetables may differ; follow your ingredient list",
+    description: "A real Kung Pao chicken dish with peanuts and vegetables. This restaurant example includes vegetables that may not appear in your guide. Use only your guide's ingredients, and check every allergy label.",
+    author: "John Thompson",
+    sourceUrl: commons("Kung Pao Chicken - Keung Kee Restaurant, Montreal (6650429089).jpg"),
+    license: "CC BY-SA 2.0",
+    licenseUrl: bysa2,
+    changes: "Cropped to the food plate, omitting background drinks and rice; resized and JPEG-compressed. No food was retouched or generated.",
+  },
 };
 
 const recipePhotoIds: Record<string, string> = {
@@ -197,15 +331,59 @@ const recipePhotoIds: Record<string, string> = {
   "warm-pita-pizza": "pizza",
 };
 
-/** An unknown recipe gets an honestly labelled tool photo, never an unrelated meal. */
-export const getRecipePhoto = (recipeId?: string): KitchenPhoto =>
-  photos[recipePhotoIds[recipeId || ""]] || photos.bowl;
+/** Match only photographed meal families; unknown food stays an honest tool reference. */
+export function getRecipePhoto(recipeId?: string, recipeTitle = ""): KitchenPhoto {
+  const known = recipePhotoIds[recipeId || ""];
+  if (known) return photos[known];
+  const title = recipeTitle.toLowerCase();
+  if (/\bkung\s+pao\b/.test(title) && /\bchicken\b/.test(title)) return photos.kungpao;
+  if (/\btacos?\b/.test(title) && /\bbeef\b/.test(title)) return photos.taco;
+  if (/\b(pasta|spaghetti)\b/.test(title) && /\b(tomato|marinara)\b/.test(title)) return photos.pasta;
+  return photos.bowl;
+}
 
-export function getGuidePhoto(kind: Visual, recipeId?: string): KitchenPhoto {
-  // A newly generated recipe has no verified finished-dish photo. Tool photos
-  // remain useful, but a folding step must not borrow an unrelated wrap image.
-  if (kind === "fold" && recipeId && !recipePhotoIds[recipeId])
-    return photos.bowl;
+export type PhotoContext = { title?: string; instruction?: string; recipeTitle?: string };
+
+/** Specific actions override the generator's broad visual label. All paths have a local photo. */
+export function getGuidePhoto(kind: Visual, recipeId?: string, context: PhotoContext = {}): KitchenPhoto {
+  const title = (context.title || "").toLowerCase();
+  const action = `${title} ${context.instruction || ""}`.toLowerCase();
+  const meal = (context.recipeTitle || "").toLowerCase();
+  const gathering = kind === "gather" && /\b(gather|collect|tools|equipment)\b/.test(title);
+  if (/\b(refrigerator|refrigerate|fridge)\b/.test(action)) return photos.fridge;
+  if (!gathering && /\b(thermometer|internal temperature|temperature probe)\b/.test(action)) return photos.thermometer;
+  if (/\b(dry|drying)\b/.test(title) && /\bhands?\b/.test(action)) return photos.dryHands;
+  if (/\bhands?\b/.test(title) || (kind === "wash" && /\bhands?\b/.test(action))) return photos.wash;
+  if (/\b(cleanup|cleaning|washing|wash|rinse|rinsing|dry)\b/.test(title) && /\b(tools?|dishes|workspace|counter|utensils|pots?|pans?)\b/.test(action)) return photos.cleanup;
+
+  // A metric cup instruction must never show a tablespoon merely because visual="measure".
+  if (!gathering && (kind === "measure" || kind === "cup" || /\bmeasur(?:e|ing)\b/.test(title))) {
+    if (/\b(cups?|jug)\b/.test(action)) return photos.cup;
+    if (/\b(tablespoons?|teaspoons?|measuring spoons?|tbsp|tsp)\b/.test(action)) return photos.spoons;
+  }
+  if (!gathering && (/\bdrain(?:ing)?\b/.test(title) || /\bpour\w*\b.*\bcolander\b/.test(action))) return photos.colander;
+  const photographedWarmMeal = ["pasta", "kungpao", "taco"].includes(getRecipePhoto(recipeId, context.recipeTitle).id);
+  if ((/\bstir(?:s|ring)?\b/.test(action) || /\bmix(?:es|ing)?\b/.test(title)) && (/\b(pot|pan|skillet|hot|warm)\b/.test(action) || photographedWarmMeal)) return photos.stirring;
+  if (/^stir(?:ring)?$/.test(title)) return photos.stirring;
+  if (/\bboil(?:s|ing)?\b/.test(title)) return photos.boiling;
+  if (kind === "serve") return getRecipePhoto(recipeId, context.recipeTitle);
+  if (kind === "heat") {
+    if (/\bcool(?:ed|ing)?\b/.test(title) && !/\b(pot|pan|skillet)\b/.test(title)) return getRecipePhoto(recipeId, context.recipeTitle);
+    if (/\boven\b/.test(action)) return photos.mitt;
+    if (/\b(skillet|frying pan|wok)\b/.test(action)) return photos.pan;
+    if (/\b(pot|saucepan)\b/.test(action) || /\b(pasta|spaghetti)\b/.test(meal)) return photos.saucepan;
+    return photos.pan;
+  }
+  if (kind === "measure" && /\b(add|pour)\b/.test(title)) {
+    if (/\b(skillet|pan|wok)\b/.test(action)) return photos.pan;
+    if (/\b(pot|saucepan)\b/.test(action)) return photos.saucepan;
+  }
+  // These also make tool and word explanations useful without a recipe context.
+  if (/\b(thermometer|internal temperature)\b/.test(title)) return photos.thermometer;
+  if (/\b(skillet|frying pan|wok)\b/.test(title)) return photos.pan;
+  if (/\b(saucepan|pot)\b/.test(title)) return photos.saucepan;
+  if (/\b(colander|strainer|drain)\b/.test(title)) return photos.colander;
+  if (kind === "fold" && recipeId && !recipePhotoIds[recipeId]) return photos.bowl;
   const ids: Partial<Record<Visual, string>> = {
     wash: "wash",
     measure: "spoons",
@@ -217,9 +395,8 @@ export function getGuidePhoto(kind: Visual, recipeId?: string): KitchenPhoto {
     spread: "spoon",
     fold: "wrap",
     cut: "cut",
-    heat: "mitt",
+    heat: "pan",
   };
-  if (kind === "serve") return getRecipePhoto(recipeId);
   return photos[ids[kind] || "bowl"] || photos.bowl;
 }
 

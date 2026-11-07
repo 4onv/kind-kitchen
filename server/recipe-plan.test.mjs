@@ -208,8 +208,94 @@ test("knife, appliance and hot steps cannot bypass helper gates through a benign
     };
     assert.throws(() => validateRecipePlan(a), RecipePlanError);
     a.steps[2].safety.helper = true;
+    if (!instruction.startsWith("Ask your helper"))
+      a.steps[2].instruction = "Ask your helper to " + instruction[0].toLowerCase() + instruction.slice(1);
     assert.doesNotThrow(() => validateRecipePlan(a));
   }
+});
+
+test("gathering oven mitts is harmless but protective equipment cannot hide a real hazard", () => {
+  for (const instruction of ["Place a clean oven mitt on the table.", "Gather the dry oven mitts and a bowl."]) {
+    const a = fixture();
+    a.steps[2].title = "Gather oven mitts";
+    a.steps[2].instruction = instruction;
+    assert.doesNotThrow(() => validateRecipePlan(a));
+  }
+  for (const instruction of [
+    "Use oven mitts to remove the hot pan from the oven.",
+    "Put on an oven mitt and open the oven.",
+    "Gather oven mitts and turn on the burner.",
+    "Pick up the hot oven mitts.",
+    "Gather oven mitts and a knife.",
+  ]) {
+    const a = fixture();
+    a.steps[2].instruction = instruction;
+    assert.throws(() => validateRecipePlan(a), error => error.status === 502 && /helper/.test(error.validationIssue));
+  }
+  const visual = fixture();
+  visual.steps[2].instruction = "Gather the dry oven mitts.";
+  visual.steps[2].visual = "heat";
+  assert.throws(() => validateRecipePlan(visual), error => error.status === 502 && /helper/.test(error.validationIssue));
+});
+
+const helperGate = { title: "Your helper does this", message: "Keep clear. Your helper handles the food and tools.", helper: true };
+const cleanupStep = instruction => ({ title: "Clean the tools", instruction, visual: "wash", terms: [], timer: null, safety: null });
+
+test("warm food handling requires an explicit helper while warm handwashing does not", () => {
+  for (const food of ["warm pasta", "warm tomato sauce", "warm serving bowl", "warmed pot", "warm bread", "warm sweet potatoes"]) {
+    const a = fixture();
+    a.steps[2].instruction = `Your helper puts the ${food} on the table.`;
+    assert.throws(() => validateRecipePlan(a), e => e.status === 502 && /warm food\/cookware/.test(e.validationIssue));
+    a.steps[2].safety = helperGate;
+    assert.doesNotThrow(() => validateRecipePlan(a));
+  }
+  for (const instruction of ["Wet your hands with warm running water.", "Rinse your hands with warm tap water."]) {
+    const a = fixture(); a.steps[2].instruction = instruction; a.steps[2].visual = "wash";
+    assert.doesNotThrow(() => validateRecipePlan(a));
+  }
+});
+
+test("a hazard gate or helper assistance cannot assign a risky action to the learner", () => {
+  for (const instruction of [
+    "Place the pot on the stove.",
+    "Your helper assists you as you place the pot on the stove.",
+    "Your helper watches you pour the hot water.",
+  ]) {
+    const a = fixture(); Object.assign(a.steps[2], { instruction, safety: helperGate });
+    assert.throws(() => validateRecipePlan(a), e => e.status === 502 && /actor in the instruction/.test(e.validationIssue));
+  }
+  for (const instruction of ["Your helper places the pot on the stove.", "Ask your trusted helper to slowly pour the hot water."]) {
+    const a = fixture(); Object.assign(a.steps[2], { instruction, safety: helperGate });
+    assert.doesNotThrow(() => validateRecipePlan(a));
+  }
+});
+
+test("manual soapy tool washing must be followed by rinsing before drying", () => {
+  const wash = cleanupStep("Wash the used measuring cups and spoon with a soapy sponge.");
+  const rinse = cleanupStep("Rinse all soap off the measuring cups and spoon with clean water.");
+  const dry = cleanupStep("Dry the clean measuring cups and spoon with a clean towel.");
+  for (const sequence of [[rinse, wash, dry], [wash, dry, rinse], [wash], [wash, cleanupStep("Rinse the banana with water."), dry], [wash, cleanupStep("Rinse the soap off your hands."), dry]]) {
+    const a = fixture(); a.steps.push(...sequence);
+    assert.throws(() => validateRecipePlan(a), e => e.status === 502 && /rinse.*BEFORE drying/.test(e.validationIssue));
+  }
+  const a = fixture(); a.steps.push(wash, rinse, dry, cleanupStep("Put the clean tools into their drawer."));
+  assert.doesNotThrow(() => validateRecipePlan(a));
+});
+
+test("combined hot transfers and drying plus storage need separate action screens", () => {
+  for (const instruction of [
+    "Your helper wears oven mitts, lifts the hot pot, and pours the water into the colander.",
+    "Your helper shakes the hot colander and transfers pasta to the bowl.",
+  ]) {
+    const a = fixture(); Object.assign(a.steps[2], { instruction, safety: helperGate });
+    assert.throws(() => validateRecipePlan(a), e => e.status === 502 && /split putting on mitts/.test(e.validationIssue));
+  }
+  const combined = fixture(); combined.steps.push(cleanupStep("Dry the tools with a towel and return them to storage."));
+  assert.throws(() => validateRecipePlan(combined), e => e.status === 502 && /drying and storing/i.test(e.validationIssue));
+  const split = fixture();
+  for (const instruction of ["Your helper puts on dry oven mitts.", "Your helper lifts the hot pot to the colander in the sink.", "Your helper pours the hot water into the colander."])
+    split.steps.push({ ...cleanupStep(instruction), visual: "heat", safety: helperGate });
+  assert.doesNotThrow(() => validateRecipePlan(split));
 });
 
 test("unusable references, unsafe food preparations, and malformed shape are rejected", () => {
@@ -265,7 +351,8 @@ test("Gemini recipe request is structured, bounded, private, and does not claim 
   assert.equal(request.tools, undefined);
   assert.equal(request.generationConfig.responseMimeType, "application/json");
   assert.ok(request.generationConfig.responseJsonSchema);
-  assert.match(sent.url, /models\/gemini-flash-latest:generateContent$/);
+  assert.match(sent.url, /models\/gemini-3\.6-flash:generateContent$/);
+  assert.deepEqual(request.generationConfig.thinkingConfig, { thinkingLevel: "low" });
   assert.match(request.systemInstruction.parts[0].text, /one physical action/);
   assert.match(request.systemInstruction.parts[0].text, /timers whenever/);
   const shape = request.generationConfig.responseJsonSchema.properties.recipe.properties;
@@ -608,8 +695,8 @@ test("capacity errors use the verified fallback with only the remaining shared t
     });
     assert.equal(result.provider, "gemini");
     assert.equal(requests.length, 2);
-    assert.match(requests[0].url, /gemini-flash-latest:generateContent$/);
-    assert.match(requests[1].url, /gemini-3\.5-flash-lite:generateContent$/);
+    assert.match(requests[0].url, /gemini-3\.6-flash:generateContent$/);
+    assert.match(requests[1].url, /gemini-3\.1-flash-lite:generateContent$/);
     assert.deepEqual(requests[1].body.generationConfig.thinkingConfig, { thinkingLevel: "low" });
     assert.deepEqual(requests[1].body.contents, requests[0].body.contents);
   }
@@ -634,7 +721,7 @@ test("capacity fallback never creates a third call, skips invalid output, and ca
   const b = await service.recipe("BANANA");
   assert.equal(calls, 2);
   assert.equal(a.recipe.id, b.recipe.id);
-  for (const fallback of ["", "gemini-flash-latest"]) {
+  for (const fallback of ["", "gemini-3.6-flash", "models/gemini-3.6-flash"]) {
     let disabledCalls = 0;
     await assert.rejects(generateRecipePlan("banana", {
       config: { GEMINI_API_KEY: "test", GEMINI_RECIPE_FALLBACK_MODEL: fallback },
@@ -668,7 +755,7 @@ test("primary timeout or timed-out body reading switches to Flash-Lite within th
     });
     assert.equal(result.provider, "gemini");
     assert.equal(calls.length, 2);
-    assert.match(calls[1], /gemini-3\.5-flash-lite:generateContent$/);
+    assert.match(calls[1], /gemini-3\.1-flash-lite:generateContent$/);
     assert.deepEqual(timeouts, [35_000, 85_000]);
     mock.mock.restore();
   }

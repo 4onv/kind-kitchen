@@ -425,7 +425,7 @@
         },
         {
           "title": "Cooling timer",
-          "instruction": "Wait at the table for 3 minutes while the food cools in the pan on the turned-off stove.",
+          "instruction": "Wait at the table for 3 minutes while your helper watches the food cooling in the pan on the turned-off stove.",
           "visual": "heat",
           "terms": [],
           "timer": 180,
@@ -963,7 +963,7 @@
         },
         {
           "title": "Cooling timer",
-          "instruction": "Wait at the table for 3 minutes while the filling cools in the pan on the turned-off stove.",
+          "instruction": "Wait at the table for 3 minutes while your helper watches the filling cooling in the pan on the turned-off stove.",
           "visual": "heat",
           "terms": [],
           "timer": 180,

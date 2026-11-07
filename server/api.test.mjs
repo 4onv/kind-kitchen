@@ -46,7 +46,7 @@ test('Gemini receives credentials only in headers and only returns known IDs', a
   assert.ok(!sent.url.includes('private-test-key')); assert.ok(!sent.options.body.includes('private-test-key'));
   assert.equal(sent.url, 'https://generativelanguage.googleapis.com/v1beta/interactions');
   const request = JSON.parse(sent.options.body);
-  assert.equal(request.model, 'gemini-3.8-flash');
+  assert.equal(request.model, 'gemini-3.6-flash');
   assert.deepEqual(request.response_format.schema.properties.recipes.items.enum, catalog.map(r => r.id));
 });
 test('unknown Gemini IDs and provider failures fall back without exposing details', async () => {

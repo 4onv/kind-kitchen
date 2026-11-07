@@ -53,6 +53,7 @@ import {
   type KitchenConnection,
 } from "./src/connection";
 import RecipeSearch from "./src/RecipeSearch";
+import { searchLearningTerms } from "./src/learningSearch";
 const SERVICE_BASE = process.env.EXPO_PUBLIC_API_URL || HOSTED_API;
 
 const builtinRecipes = rawRecipes as Recipe[],
@@ -145,6 +146,7 @@ function ReadButton({
 
 function Kitchen() {
   const [customRecipes, setCustomRecipes] = useState<Recipe[]>([]);
+  const [learningQuery, setLearningQuery] = useState("");
   const recipes = useMemo(
     () => [...builtinRecipes, ...customRecipes],
     [customRecipes],
@@ -153,15 +155,11 @@ function Kitchen() {
     () => [...builtinTerms, ...customRecipes.flatMap((r) => r.glossary || [])],
     [customRecipes],
   );
-  const learningTerms = useMemo(() => {
-    const seen = new Set<string>();
-    return terms.filter((term) => {
-      const key = term.title.toLowerCase();
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-  }, [terms]);
+  const learningTerms = useMemo(() => searchLearningTerms(terms, ""), [terms]);
+  const filteredLearningTerms = useMemo(
+    () => searchLearningTerms(terms, learningQuery),
+    [terms, learningQuery],
+  );
   const [helperChecked, setHelperChecked] = useState(false);
   const [showCredits, setShowCredits] = useState(false);
   const [savingRecipe, setSavingRecipe] = useState(false),
@@ -831,7 +829,7 @@ function Kitchen() {
               <View
                 style={[styles.detailArt, { backgroundColor: recipe.color }]}
               >
-                <MealArt recipeId={recipe.id} size={275} />
+                <MealArt recipeId={recipe.id} recipeTitle={recipe.title} size={275} />
               </View>
               <View style={[styles.row, { marginTop: 22 }]}>
                 <Text accessibilityRole="header" style={[styles.title, { flex: 1, fontSize: 32 }]}>
@@ -1059,6 +1057,9 @@ function Kitchen() {
                     disabled={!safetyReady}
                     onPress={() => {
                       setSafetyAccepted(current.id);
+                      requestAnimationFrame(() =>
+                        scroll.current?.scrollTo({ y: 0, animated: false }),
+                      );
                       if (voice)
                         void narrate(
                           current.title + ". " + current.instruction,
@@ -1087,6 +1088,9 @@ function Kitchen() {
                     <VisualGuide
                       kind={current.visual}
                       recipeId={recipe.id}
+                        recipeTitle={recipe.title}
+                        title={current.title}
+                        instruction={current.instruction}
                       expanded={lesson}
                       onClose={() => setLesson(false)}
                     />
@@ -1255,19 +1259,83 @@ function Kitchen() {
               <Text style={styles.subtitle}>
                 Tap a picture. Hear an explanation. Try it together.
               </Text>
-              {learningTerms.map((t) => (
+              <View style={styles.learningSearch}>
+                <Text style={[styles.cardTitle, large && styles.large]}>
+                  Find a kitchen skill
+                </Text>
+                <Text style={[styles.body, large && styles.large]}>
+                  Type a word, like measuring, mixing, or draining.
+                </Text>
+                <View style={styles.learningSearchRow}>
+                  <TextInput
+                    accessibilityLabel="Search kitchen skills"
+                    accessibilityHint="Searches your saved explanations as you type. No internet is needed."
+                    value={learningQuery}
+                    onChangeText={setLearningQuery}
+                    placeholder="Search skills"
+                    placeholderTextColor={C.muted}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    maxLength={80}
+                    returnKeyType="search"
+                    onSubmitEditing={() => Keyboard.dismiss()}
+                    style={[styles.learningSearchInput, large && styles.large]}
+                  />
+                  {!!learningQuery && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Clear skill search"
+                      onPress={() => setLearningQuery("")}
+                      style={styles.learningClear}
+                    >
+                      <Text style={[styles.readText, large && { fontSize: 21 }]}>Clear</Text>
+                    </Pressable>
+                  )}
+                </View>
+                <Text style={[styles.small, large && styles.large]}>
+                  Search works without internet.
+                </Text>
+              </View>
+              <Text
+                accessibilityLiveRegion="polite"
+                style={[styles.learningCount, large && styles.large]}
+              >
+                Showing {filteredLearningTerms.length} of {learningTerms.length} skills
+              </Text>
+              {filteredLearningTerms.length === 0 && (
+                <View style={styles.learningEmpty}>
+                  <Text accessibilityRole="header" style={[styles.cardTitle, large && styles.large]}>
+                    No matching skills yet
+                  </Text>
+                  <Text style={txt}>
+                    Try a shorter word, like cup or rinse. Or see all the skills saved on this phone.
+                  </Text>
+                  <Button
+                    label="Show all skills"
+                    secondary
+                    large={large}
+                    onPress={() => setLearningQuery("")}
+                  />
+                </View>
+              )}
+              {filteredLearningTerms.map((t) => (
                 <Pressable
-                  key={t.id}
+                  key={`${t.id}:${t.title}`}
                   accessibilityRole="button"
-                  onPress={() => setTerm(t)}
-                  style={styles.lessonCard}
+                  accessibilityLabel={`Learn about ${t.title}`}
+                  accessibilityHint="Opens a picture, explanation, and a Read this to me button."
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setTerm(t);
+                  }}
+                  style={[styles.lessonCard, large && styles.lessonCardLarge]}
                 >
-                  <View style={styles.lessonThumb}>
-                    <VisualGuide kind={t.visual} size={100} />
+                  <View style={[styles.lessonThumb, large && { alignSelf: "center" }]}>
+                    <VisualGuide kind={t.visual} title={t.title} instruction={t.description} size={100} />
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.cardTitle}>{t.title}</Text>
-                    <Text style={styles.small}>{t.description}</Text>
+                  <View style={[{ flex: 1, minWidth: 0 }, large && { flex: 0, width: "100%" }]}>
+                    <Text style={[styles.cardTitle, large && styles.large]}>{t.title}</Text>
+                    <Text style={[styles.small, large && styles.large]}>{t.description}</Text>
                   </View>
                   <Text style={styles.readText}>→</Text>
                 </Pressable>
@@ -1452,7 +1520,7 @@ function Kitchen() {
                       {term.title}
                     </Text>
                     <View style={styles.guide}>
-                      <VisualGuide kind={term.visual} size={260} />
+                      <VisualGuide kind={term.visual} title={term.title} instruction={term.description} size={260} />
                     </View>
                     <Text style={[styles.instruction, large && styles.large]}>
                       {term.description}
@@ -1598,6 +1666,52 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
+  },
+  learningSearch: {
+    backgroundColor: C.sage,
+    borderWidth: 1,
+    borderColor: C.line,
+    borderRadius: 20,
+    padding: 14,
+    gap: 10,
+  },
+  learningSearchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "white",
+    borderWidth: 1,
+    borderColor: C.line,
+    borderRadius: 14,
+    gap: 4,
+  },
+  learningSearchInput: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 58,
+    padding: 12,
+    fontSize: 18,
+    color: C.ink,
+  },
+  learningClear: {
+    minWidth: 64,
+    minHeight: 52,
+    paddingHorizontal: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  learningCount: {
+    fontSize: 16,
+    lineHeight: 24,
+    color: C.muted,
+    marginVertical: 16,
+  },
+  learningEmpty: {
+    padding: 18,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: C.line,
+    backgroundColor: "white",
+    gap: 10,
   },
   chip: {
     paddingHorizontal: 18,
@@ -1792,6 +1906,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  lessonCardLarge: { flexDirection: "column", alignItems: "stretch" },
   setting: {
     flexDirection: "row",
     alignItems: "center",

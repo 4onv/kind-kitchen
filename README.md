@@ -6,10 +6,13 @@ A native cooking companion for adults with developmental disabilities, built for
 
 [Open the web preview](https://kind-kitchen-communihacks.xuechuifengxiaoxiami.chatgpt.site) · [Phone preview releases](https://expo.dev/accounts/4onv/projects/kind-kitchen). Use Expo Go with SDK 58 support. The iPhone preview and natural voice have been confirmed on the user's phone; App Store distribution is not yet configured.
 
+Expo Go preview access is limited to the project owner and members of its Expo organization. Testers must accept an organization invitation and sign in with that account. The public browser preview needs no Expo account.
+
 ## What the phone app does
 
 - Four starter recipes with 67 small steps, plus Gemini recipe requests that create new guided recipes with ingredient checklists and plain-language explanations.
 - One action at a time, tappable explanations of cooking words, teaspoons, tablespoons, and cups.
+- Offline skill search in Learn, including related cooking words and explanations from saved recipes.
 - Safety checks before risky actions; knife and hot-oven instructions require a trusted helper acknowledgement.
 - Read-aloud guidance, slower voice, larger instructions, screen-reader labels, and Reduced Motion support.
 - A browsable recipe library, allergy labels, ingredient and equipment checklists, saved favourites, resumable progress, and foreground timers with an offline completion chime.

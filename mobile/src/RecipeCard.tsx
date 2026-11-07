@@ -18,7 +18,7 @@ export default function RecipeCard({
   onPress,
   large,
 }: RecipeCardProps) {
-  const photo = getRecipePhoto(recipe.id);
+  const photo = getRecipePhoto(recipe.id, recipe.title);
   const allergenLabel = recipe.allergens.length
     ? `Contains: ${recipe.allergens.join(", ")}`
     : "Allergies: check ingredient labels";

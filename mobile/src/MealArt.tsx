@@ -6,11 +6,13 @@ import { PhotoImage } from "./PhotoViewer";
 /** Photo covers fill the recipe card; size is retained for existing callers. */
 export default function MealArt({
   recipeId,
+  recipeTitle,
 }: {
   recipeId: string;
+  recipeTitle?: string;
   size?: number;
 }) {
-  const photo = getRecipePhoto(recipeId);
+  const photo = getRecipePhoto(recipeId, recipeTitle);
   return (
     <View style={styles.frame}>
       <PhotoImage photo={photo} />

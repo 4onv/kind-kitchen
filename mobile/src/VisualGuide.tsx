@@ -10,14 +10,20 @@ export default function VisualGuide({
   expanded = false,
   onClose = () => {},
   recipeId,
+  title,
+  instruction,
+  recipeTitle,
 }: {
   kind: Visual;
   size?: number;
   expanded?: boolean;
   onClose?: () => void;
   recipeId?: string;
+  title?: string;
+  instruction?: string;
+  recipeTitle?: string;
 }) {
-  const photo = getGuidePhoto(kind, recipeId);
+  const photo = getGuidePhoto(kind, recipeId, { title, instruction, recipeTitle });
   const width = Number.isFinite(size) ? Math.max(80, size) : 280;
   const thumbnail = width <= 120;
   return (
