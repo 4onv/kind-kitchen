@@ -19,6 +19,8 @@ Expo Go preview access is limited to the project owner and members of its Expo o
 - Ask Gemini for a recipe by name or ingredients. New recipes include timers, vocabulary help, safety gates, and a helper review before cooking; accepted results save on the phone.
 - Exact searches for Kung Pao Chicken and Taco/Tacos reuse Gemini-drafted guides with edited instructions. They open without another provider call; modified requests still use Gemini.
 - ElevenLabs natural narration through the hosted API, with built-in device voice as an automatic fallback and an offline option.
+- Opt-in voice commands on recipe and cooking screens: read ingredients, start cooking, finish or repeat a step, explain a known word, and control timers. Microphone capture pauses during narration and stops when the app leaves the foreground. Safety checks need explicit confirmation; saying “done” cannot skip them or an unfinished timer.
+- Recent searches stored privately for each signed installation in the hosted database, with local history available offline. Reopen, filter, or clear searches without deleting saved recipes.
 
 ## Start developing
 
@@ -56,7 +58,7 @@ Tests cover recipe references, helper gates, measurements, API authentication, v
 
 ## Current boundaries
 
-This is a development prototype with starter recipes, Gemini-created recipe drafts, real sourced photographs, and spoken instructions. It does not yet provide unrestricted recipe imports, real demonstration videos, speech commands, cloud accounts, or background timer notifications. App Store signing and submission have not been performed. Live Gemini requests have produced validated banana-yogurt, pasta, and taco guides. Ordinary meat dishes use clearly disclosed fully cooked ingredients; unsupported cooking methods remain restricted. Provider outages or drafts that fail instruction checks can still prevent generation. Starter and locally saved recipes remain usable. ElevenLabs narration is connected; the phone voice also works offline.
+This is a development prototype with starter recipes, Gemini-created recipe drafts, real sourced photographs, and spoken instructions. It does not yet provide unrestricted recipe imports, real demonstration videos, cloud accounts, or background timer notifications. Voice commands use a defined set of phrases, not unrestricted cooking conversation. Browser speech recognition or Gemini transcription needs network access; native microphone behavior still needs physical-device testing. App Store signing and submission have not been performed. Live Gemini requests have produced validated banana-yogurt, pasta, and taco guides. Ordinary meat dishes use clearly disclosed fully cooked ingredients; unsupported cooking methods remain restricted. Provider outages or drafts that fail instruction checks can still prevent generation. Starter and locally saved recipes remain usable. ElevenLabs narration is connected; the phone voice also works offline.
 
 Recipes and accessibility need partner review and testing with intended users before independent real-world cooking. An in-app acknowledgement cannot verify that a helper is present. UI text addresses adults respectfully and supports choice and independence.
 

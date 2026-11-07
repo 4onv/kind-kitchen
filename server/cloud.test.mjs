@@ -17,11 +17,13 @@ function fixture(t, overrides = {}) {
   const db = { prepare(sql) { return { bind(...args) { return {
     async first() { return sqlite.prepare(sql).get(...args) || null; },
     async run() { return sqlite.prepare(sql).run(...args); },
+    async all() { return { results: sqlite.prepare(sql).all(...args) }; },
   }; } }; } };
-  let time = 1800000000000, recipeCalls = 0, narrationCalls = 0;
+  let time = 1800000000000, recipeCalls = 0, narrationCalls = 0, voiceCalls = 0;
   const services = {
     recipe: undefined,
-    async narrate(text, slow) { narrationCalls++; assert.equal(slow, true); return new Uint8Array([73, 68, 51]); },
+    async narrate(text, slow, { beforeGenerate } = {}) { await beforeGenerate?.(); narrationCalls++; assert.equal(slow, true); return new Uint8Array([73, 68, 51]); },
+    async voiceCommand() { voiceCalls++; return { transcript: 'next step', provider: 'gemini' }; },
   };
   const config = { MOBILE_DB: db, MOBILE_SESSION_SECRET: secret, GEMINI_API_KEY: 'test-private-gemini', ELEVENLABS_API_KEY: 'test-private-eleven', ELEVENLABS_VOICE_ID: 'test-voice', ...overrides };
   const create = () => {
@@ -34,14 +36,14 @@ function fixture(t, overrides = {}) {
   let handler = create();
   const call = (action, body, token, extras = {}) => {
     const request = new Request(`https://kitchen.example/api/mobile/${action}`, {
-      method: body === undefined ? 'GET' : 'POST',
+      method: extras.method || (body === undefined ? 'GET' : 'POST'),
       headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...extras.headers },
       ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
     });
     if (extras.cloudflare) Object.defineProperty(request, 'cf', { value: { colo: 'TEST' } });
     return handler(request);
   };
-  return { call, config, services, sqlite, resetWorker: () => { handler = create(); }, advance: seconds => { time += seconds * 1000; }, counts: () => ({ recipeCalls, narrationCalls }) };
+  return { call, config, services, sqlite, resetWorker: () => { handler = create(); }, advance: seconds => { time += seconds * 1000; }, counts: () => ({ recipeCalls, narrationCalls, voiceCalls }) };
 }
 
 test('anonymous cloud sessions authenticate without a pairing secret and expose no provider keys', async t => {
@@ -169,4 +171,64 @@ test('cloud routes preserve CORS, body bounds, methods, and the paid-service kil
   assert.equal((await f.call('recipe', { query: 'soup' }, session.token)).status, 503);
   assert.deepEqual(await (await f.call('connection', undefined, session.token)).json(), { ok: true, recipeSearch: false, naturalVoice: false });
   assert.equal(f.counts().recipeCalls, 0);
+});
+
+test('voice upload has authenticated larger body bounds and an independent durable paid allowance', async t => {
+  const f = fixture(t, { MOBILE_VOICE_COMMAND_DAILY_LIMIT: '1' }), session = await (await f.call('session', {})).json();
+  const clip = { audio: Buffer.alloc(16000).toString('base64'), mimeType: 'audio/mp4', durationMs: 8000 };
+  assert.equal((await f.call('voice-command', clip)).status, 401);
+  assert.equal((await f.call('voice-command', { ...clip, durationMs: 12001 }, session.token)).status, 400);
+  assert.equal((await f.call('voice-command', { ...clip, audio: 'not base64' }, session.token)).status, 400);
+  assert.equal(f.counts().voiceCalls, 0);
+  const spoken = await f.call('voice-command', clip, session.token);
+  assert.equal(spoken.status, 200); assert.deepEqual(await spoken.json(), { transcript: 'next step', provider: 'gemini' });
+  f.resetWorker();
+  const limited = await f.call('voice-command', clip, session.token);
+  assert.equal(limited.status, 429); const error = await limited.json();
+  assert.equal(error.code, 'VOICE_SERVICE_LIMIT'); assert.equal(error.retryAfter, Number(limited.headers.get('retry-after')));
+  assert.equal(f.counts().voiceCalls, 1);
+  assert.equal((await f.call('recipe', { query: 'Taco' }, session.token)).status, 200);
+  assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS count FROM mobile_usage WHERE key LIKE 'recipe:%'").get().count, 0);
+  assert.equal((await f.call('voice-command', { ...clip, audio: 'A'.repeat(800000) }, session.token)).status, 413);
+});
+
+test('successful search history is durable, isolated, deduplicated and deletable by its installation', async t => {
+  const f = fixture(t), a = await (await f.call('session', {})).json(), b = await (await f.call('session', {})).json();
+  const response = await f.call('recipe', { query: 'banana meal', originalQuery: '  BANANA   MEAL ' }, a.token);
+  const recipe = await response.json(); assert.equal(response.status, 200); assert.equal(recipe.historySaved, true);
+  f.resetWorker();
+  const renewed = await (await f.call('session', {}, a.token)).json();
+  let history = await (await f.call('history', undefined, renewed.token)).json();
+  assert.equal(history.items.length, 1); assert.equal(history.items[0].originalQuery, 'BANANA   MEAL');
+  assert.equal(history.items[0].normalizedQuery, 'banana meal'); assert.equal(history.items[0].createdAt, 1800000000000);
+  assert.equal(history.items[0].outcome, 'success');
+  assert.deepEqual(await (await f.call('history', undefined, b.token)).json(), { items: [] });
+  assert.equal((await f.call('history', { query: 'banana meal', recipeId: recipe.recipe.id, recipeTitle: recipe.recipe.title, device: unpack(b.token).sub }, renewed.token)).status, 200);
+  history = await (await f.call('history', undefined, renewed.token)).json(); assert.equal(history.items.length, 1);
+  assert.equal((await f.call('history', { query: 'berry yogurt', recipeId: 'berry-yogurt', recipeTitle: 'Berry yogurt' }, b.token)).status, 200);
+  assert.equal((await f.call('history', undefined, renewed.token, { method: 'DELETE' })).status, 200);
+  assert.deepEqual(await (await f.call('history', undefined, renewed.token)).json(), { items: [] });
+  assert.equal((await (await f.call('history', undefined, b.token)).json()).items.length, 1);
+  assert.equal((await f.call('history')).status, 401);
+});
+
+test('history keeps only 20 recent successes, expires entries and cannot alter recipe capabilities', async t => {
+  const f = fixture(t), session = await (await f.call('session', {})).json();
+  for (let i = 0; i < 22; i++) {
+    f.advance(1);
+    assert.equal((await f.call('history', { query: `meal ${i}`, recipeId: `recipe-${i}`, recipeTitle: `Meal ${i}` }, session.token)).status, 200);
+  }
+  const history = await (await f.call('history', undefined, session.token)).json();
+  assert.equal(history.items.length, 20); assert.equal(history.items[0].recipeTitle, 'Meal 21');
+  assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS count FROM mobile_search_history').get().count, 20);
+  assert.equal(f.counts().recipeCalls, 0);
+  assert.equal((await f.call('history', { query: 'one meal', originalQuery: 'different meal', recipeId: 'valid-id', recipeTitle: 'Title' }, session.token)).status, 400);
+  assert.equal((await f.call('history', { query: 'meal', recipeId: '../invalid', recipeTitle: 'Title' }, session.token)).status, 400);
+  f.services.recipe = async () => { throw Error('provider failed'); };
+  assert.equal((await f.call('recipe', { query: 'new meal' }, session.token)).status, 503);
+  assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS count FROM mobile_search_history').get().count, 20);
+  f.sqlite.prepare('UPDATE mobile_search_history SET expires_at = 0').run();
+  assert.deepEqual(await (await f.call('history', undefined, session.token)).json(), { items: [] });
+  const columns = f.sqlite.prepare('PRAGMA table_info(mobile_search_history)').all().map(column => column.name);
+  assert.ok(!columns.some(name => /audio|transcript|token/.test(name)));
 });

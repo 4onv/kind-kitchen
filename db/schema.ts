@@ -15,3 +15,16 @@ export const mobileRecipeCache = sqliteTable("mobile_recipe_cache", {
   leaseOwner: text("lease_owner"),
   leaseUntil: integer("lease_until").notNull(),
 }, (table) => [index("mobile_recipe_cache_expiry").on(table.expiresAt)]);
+
+// Successful searches only, scoped to a signed installation. No audio or transcripts.
+export const mobileSearchHistory = sqliteTable("mobile_search_history", {
+  id: text("id").primaryKey(),
+  device: text("device").notNull(),
+  originalQuery: text("original_query").notNull(),
+  normalizedQuery: text("normalized_query").notNull(),
+  recipeId: text("recipe_id").notNull(),
+  recipeTitle: text("recipe_title").notNull(),
+  outcome: text("outcome").notNull(),
+  createdAt: integer("created_at").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+}, (table) => [index("mobile_search_history_device_time").on(table.device, table.createdAt), index("mobile_search_history_expiry").on(table.expiresAt)]);

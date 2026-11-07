@@ -2,6 +2,9 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { isIP } from 'node:net';
 import { ApiError, createServices, validateCatalog } from './services.mjs';
+import { MAX_VOICE_BODY, validateVoiceCommand, VoiceCommandError } from './voice-command.mjs';
+import { createSearchHistory } from './search-history.mjs';
+import { normalizeRecipeQuery, recipeQueryKey } from '../mobile/src/recipeQuery.mjs';
 
 const HOUR = 3600, DAY = 86400, MAX_BODY = 12000;
 const audience = 'kind-kitchen-mobile';
@@ -49,11 +52,11 @@ function trustedIp(request) {
   return ip && isIP(ip) ? ip : 'unverified';
 }
 
-async function bodyJson(request) {
+async function bodyJson(request, maxBody = MAX_BODY) {
   if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
     throw new CloudError(415, 'Send application/json.');
   }
-  if (Number(request.headers.get('content-length')) > MAX_BODY) throw new CloudError(413, 'Request too large.');
+  if (Number(request.headers.get('content-length')) > maxBody) throw new CloudError(413, 'Request too large.');
   const reader = request.body?.getReader();
   if (!reader) throw new CloudError(400, 'Send a valid JSON object.');
   const decoder = new TextDecoder(); let size = 0, text = '';
@@ -66,7 +69,7 @@ async function bodyJson(request) {
       const { done, value } = await Promise.race([reader.read(), timedOut]);
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_BODY) { await reader.cancel(); throw new CloudError(413, 'Request too large.'); }
+      if (size > maxBody) { await reader.cancel(); throw new CloudError(413, 'Request too large.'); }
       text += decoder.decode(value, { stream: true });
     }
     text += decoder.decode();
@@ -111,10 +114,11 @@ async function consume(db, time, buckets) {
 
 /**
  * Native API handler shared by route handlers and isolated tests. Never imports Node HTTP.
- * @param {{config: Record<string, any>, catalog?: Array<{id: string, title: string, description: string, tags: string[]}>, now?: () => number, fetchImpl?: typeof fetch, services?: {recipe: (query: string, options: {beforeGenerate: () => Promise<void>}) => Promise<any>, narrate: (text: string, slow: boolean) => Promise<Uint8Array>}}} options
+ * @param {{config: Record<string, any>, catalog?: Array<{id: string, title: string, description: string, tags: string[]}>, now?: () => number, fetchImpl?: typeof fetch, services?: {recipe: (query: string, options: {beforeGenerate: () => Promise<void>}) => Promise<any>, narrate: (text: string, slow: boolean, options?: {beforeGenerate: () => Promise<void>}) => Promise<Uint8Array>, voiceCommand?: (input: any) => Promise<any>}}} options
  */
 export function createCloudApi({ config, catalog = [], now = Date.now, fetchImpl = fetch, services: injectedServices }) {
   const services = injectedServices || createServices({ catalog: validateCatalog(catalog), config, fetchImpl, now });
+  const history = createSearchHistory({ db: config.MOBILE_DB, now });
   return async function handle(request) {
     const headers = new Headers({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
     const json = (status, data) => Response.json(data, { status, headers });
@@ -129,13 +133,14 @@ export function createCloudApi({ config, catalog = [], now = Date.now, fetchImpl
         headers.set('Vary', 'Origin');
       }
       if (request.method === 'OPTIONS') {
-        headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+        headers.set('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
         headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
         return new Response(null, { status: 204, headers });
       }
       const action = url.pathname.split('/').pop();
-      if (!['session', 'connection', 'recipe', 'narrate'].includes(action)) return json(404, { error: 'Not found.' });
-      if (request.method !== (action === 'connection' ? 'GET' : 'POST')) return json(405, { error: 'This request method is not supported.' });
+      if (!['session', 'connection', 'recipe', 'narrate', 'voice-command', 'history'].includes(action)) return json(404, { error: 'Not found.' });
+      const methods = action === 'history' ? ['GET', 'POST', 'DELETE'] : action === 'connection' ? ['GET'] : ['POST'];
+      if (!methods.includes(request.method)) return json(405, { error: 'This request method is not supported.' });
       if (config.MOBILE_API_DISABLED === 'true') throw unavailable();
       const secret = sessionSecret(config), db = config.MOBILE_DB;
       if (!db || typeof db.prepare !== 'function') throw unavailable();
@@ -163,10 +168,41 @@ export function createCloudApi({ config, catalog = [], now = Date.now, fetchImpl
         const enabled = config.MOBILE_PAID_API_DISABLED !== 'true';
         return json(200, { ok: true, recipeSearch: enabled && !!config.GEMINI_API_KEY, naturalVoice: enabled && !!(config.ELEVENLABS_API_KEY && config.ELEVENLABS_VOICE_ID) });
       }
-      const body = await bodyJson(request);
+      if (action === 'history') {
+        await consume(db, time, [{ key: `history:device:${device}`, window: 60, limit: 60, code: 'HISTORY_LIMIT' }]);
+        if (request.method === 'GET') return json(200, { items: await history.list(device) });
+        if (request.method === 'DELETE') { await history.clear(device); return json(200, { ok: true }); }
+        const body = await bodyJson(request);
+        const query = body.query ?? body.normalizedQuery, original = body.originalQuery ?? query;
+        if (typeof query !== 'string' || !query.trim() || query.length > 180 || typeof original !== 'string' || !original.trim() || original.length > 180 || recipeQueryKey(query) !== recipeQueryKey(original) ||
+          typeof body.recipeId !== 'string' || !/^[a-z0-9-]{1,100}$/.test(body.recipeId) || typeof body.recipeTitle !== 'string' || !body.recipeTitle.trim() || body.recipeTitle.length > 120) {
+          throw new CloudError(400, 'Provide a short search and the recipe you opened.');
+        }
+        // This is display-only history, not a source of recipes, instructions or capabilities.
+        await history.record(device, original.trim(), normalizeRecipeQuery(query), { id: body.recipeId, title: body.recipeTitle.trim() });
+        return json(200, { ok: true });
+      }
+      const body = await bodyJson(request, action === 'voice-command' ? MAX_VOICE_BODY : MAX_BODY);
+      if (action === 'voice-command') {
+        let audio;
+        try { audio = validateVoiceCommand(body); }
+        catch (error) { if (error instanceof VoiceCommandError) throw new CloudError(error.status, error.message); throw error; }
+        if (config.MOBILE_PAID_API_DISABLED === 'true' || !config.GEMINI_API_KEY) throw new CloudError(503, 'Voice commands are temporarily unavailable. Use the buttons for now.');
+        const hourly = safeLimit(config.MOBILE_VOICE_COMMAND_HOURLY_LIMIT, 300, 3000);
+        await consume(db, time, [
+          { key: `voice-command:device:hour:${device}`, window: HOUR, limit: 120, code: 'VOICE_DEVICE_LIMIT' },
+          { key: `voice-command:device:day:${device}`, window: DAY, limit: 500, code: 'VOICE_DEVICE_LIMIT' },
+          { key: `voice-command:ip:${ip}`, window: HOUR, limit: hourly, code: 'VOICE_SERVICE_LIMIT' },
+          { key: 'voice-command:global:hour', window: HOUR, limit: hourly, code: 'VOICE_SERVICE_LIMIT' },
+          { key: 'voice-command:global:day', window: DAY, limit: safeLimit(config.MOBILE_VOICE_COMMAND_DAILY_LIMIT, 1000, 10000), code: 'VOICE_SERVICE_LIMIT' },
+        ]);
+        return json(200, await services.voiceCommand(audio));
+      }
       if (action === 'recipe') {
         if (typeof body.query !== 'string' || !body.query.trim() || body.query.length > 180) throw new CloudError(400, 'Search must be between 1 and 180 characters.');
-        return json(200, await services.recipe(body.query.trim(), { beforeGenerate: async () => {
+        const original = body.originalQuery ?? body.query;
+        if (typeof original !== 'string' || !original.trim() || original.length > 180 || recipeQueryKey(original) !== recipeQueryKey(body.query)) throw new CloudError(400, 'The original search must match this recipe request.');
+        const result = await services.recipe(body.query.trim(), { beforeGenerate: async () => {
           if (config.MOBILE_PAID_API_DISABLED === 'true' || !config.GEMINI_API_KEY) throw unavailable();
           const hourly = safeLimit(config.MOBILE_RECIPE_HOURLY_LIMIT, 40, 500);
           await consume(db, Math.floor(now() / 1000), [
@@ -177,20 +213,22 @@ export function createCloudApi({ config, catalog = [], now = Date.now, fetchImpl
             { key: 'recipe:global:hour', window: HOUR, limit: hourly, code: 'RECIPE_SERVICE_LIMIT' },
             { key: 'recipe:global:day', window: DAY, limit: safeLimit(config.MOBILE_RECIPE_DAILY_LIMIT, 40, 500), code: 'RECIPE_SERVICE_LIMIT' },
           ]);
-        } }));
+        } });
+        let historySaved = false;
+        try { await history.record(device, original.trim(), normalizeRecipeQuery(body.query), result.recipe); historySaved = true; } catch { /* A history outage must not discard a valid cooking guide. */ }
+        return json(200, { ...result, historySaved });
       }
       if (config.MOBILE_PAID_API_DISABLED === 'true') throw unavailable();
       if (typeof body.text !== 'string' || !body.text.trim() || body.text.length > 1800 || (body.slow !== undefined && typeof body.slow !== 'boolean')) {
         throw new CloudError(400, 'Provide 1–1,800 characters and an optional slow boolean.');
       }
       if (!config.ELEVENLABS_API_KEY || !config.ELEVENLABS_VOICE_ID) throw new CloudError(503, 'Natural voice is temporarily unavailable. Use device narration.');
-      await consume(db, time, [
+      const audio = await services.narrate(body.text.trim(), body.slow === true, { beforeGenerate: () => consume(db, Math.floor(now() / 1000), [
         { key: `narrate:device:requests:${device}`, window: HOUR, limit: 60 },
         { key: `narrate:device:characters:${device}`, window: DAY, limit: 25000, amount: body.text.length },
         { key: `narrate:ip:characters:${ip}`, window: HOUR, limit: 25000, amount: body.text.length },
         { key: 'narrate:global:characters', window: DAY, limit: safeLimit(config.MOBILE_NARRATION_DAILY_CHAR_LIMIT, 60000, 1000000), amount: body.text.length },
-      ]);
-      const audio = await services.narrate(body.text.trim(), body.slow === true);
+      ]) });
       if (!audio?.byteLength || audio.byteLength > 8 * 1024 * 1024) throw new CloudError(502, 'Natural voice returned no usable audio. Use device narration.');
       headers.set('Content-Type', 'audio/mpeg');
       headers.set('Content-Length', String(audio.byteLength));

@@ -56,6 +56,11 @@ import RecipeSearch from "./src/RecipeSearch";
 import { searchLearningTerms } from "./src/learningSearch";
 import { normalizeRecipeQuery, recipeQueryKey } from "./src/recipeQuery.mjs";
 import { recipeRetryDeadline, rememberRecipeRequest, requestedRecipeId, requestNeedsExactMatch, restoreRecipeRequests, type RecipeRequest } from "./src/recipeSearchState";
+import { useRecipeVoiceInput } from "./src/useRecipeVoiceInput";
+import RecipeVoiceControls from "./src/RecipeVoiceControls";
+import { parseRecipeCommand, planRecipeCommand, recipeStepSpeech, type CommandContext } from "./src/recipeCommands";
+import RecentSearches from "./src/RecentSearches";
+import { useRecipeHistory } from "./src/useRecipeHistory";
 const SERVICE_BASE = process.env.EXPO_PUBLIC_API_URL || HOSTED_API;
 
 const builtinRecipes = rawRecipes as Recipe[],
@@ -151,6 +156,10 @@ function Kitchen() {
   const [recipeRequests, setRecipeRequests] = useState<RecipeRequest[]>([]);
   const searchCooldown = useRef<{ key: string; retryAt: number; title: string; message: string } | null>(null);
   const [correctedQuery, setCorrectedQuery] = useState<string | null>(null);
+  const [voiceHeard, setVoiceHeard] = useState("");
+  const [voiceReply, setVoiceReply] = useState("");
+  const voiceCommandEpoch = useRef(0);
+  const voiceStarting = useRef(false);
   const searchInFlight = useRef(false);
   const [learningQuery, setLearningQuery] = useState("");
   const recipes = useMemo(
@@ -218,6 +227,30 @@ function Kitchen() {
     searchAbort = useRef<AbortController | null>(null);
   const recipe = recipes.find((r) => r.id === selected) || recipes[0],
     current = recipe.steps[step] || recipe.steps[0];
+  const voiceInput = useRecipeVoiceInput({
+    paused: speaking || !!term || lesson || showCredits || (screen !== "detail" && screen !== "cook"),
+    onTranscript: handleVoiceCommand,
+    transcribeAudio: async (clip, signal) => {
+      const active = await ensureConnection();
+      if (!active) throw new Error("Voice commands need an internet connection. You can still use the buttons.");
+      const response = await fetchWithTimeout(active.base.replace(/\/$/, "") + "/voice-command", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + active.token },
+        body: JSON.stringify({ audio: clip.audioBase64, mimeType: clip.mimeType, durationMs: clip.durationMs }),
+        signal,
+      }, 20000);
+      const body = await response.json();
+      if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "Voice recognition is unavailable. You can still use the buttons.");
+      return typeof body.transcript === "string" ? body.transcript : "";
+    },
+  });
+  const voiceModeRef = useRef(false);
+  voiceModeRef.current = voiceInput.active;
+  const recipeHistory = useRecipeHistory(ensureConnection, loaded);
+  const localSearchItems = recipeRequests.flatMap(item => {
+    const savedRecipe = recipes.find(r => r.id === item.recipeId);
+    return savedRecipe ? [{ id: item.recipeId + ":" + item.normalizedQuery, originalQuery: item.originalQuery, normalizedQuery: item.normalizedQuery, recipeId: item.recipeId, recipeTitle: savedRecipe.title, createdAt: 0 }] : [];
+  });
   const txt = [styles.body, large && styles.large];
   const stateSnapshot = useRef({ favorites, history, large, slow, voice, naturalVoice, resume, customRecipes, recipeRequests });
   stateSnapshot.current = { favorites, history, large, slow, voice, naturalVoice, resume, customRecipes, recipeRequests };
@@ -341,6 +374,7 @@ function Kitchen() {
     if (operation === persistEpoch.current) setStorageFailed(!saved);
   }
   useEffect(() => {
+    voiceCommandEpoch.current++;
     setSafetyReady(false);
     stopTimerSound();
     setSafetyAccepted(null);
@@ -354,9 +388,9 @@ function Kitchen() {
       AccessibilityInfo.announceForAccessibility(
         `Step ${step + 1}. ${current.safety ? "Safety check. " + current.safety.message : current.title}`,
       );
-      if (voice)
+      if (voice || voiceInput.active)
         void narrate(
-          current.safety
+          voiceInput.active ? recipeStepSpeech({ ...voiceContext(), safetyAccepted: false }) : current.safety
             ? current.safety.message
             : current.title + ". " + current.instruction,
         );
@@ -370,7 +404,7 @@ function Kitchen() {
       if (n === 0) {
         setDeadline(null);
         setNotice("Timer finished. Check the instruction before continuing.");
-        void playTimerSound();
+        void announceTimerEnd();
         AccessibilityInfo.announceForAccessibility("Timer finished");
       }
     };
@@ -379,11 +413,21 @@ function Kitchen() {
     return () => clearInterval(i);
   }, [deadline]);
   useEffect(() => {
+    if (screen !== "detail" && screen !== "cook") void voiceInput.stop();
+  }, [screen]);
+  useEffect(() => {
     const s = AppState.addEventListener("change", (state) => {
-      if (state !== "active") stopVoice();
+      if (state !== "active") {
+        if (state === "background" || !voiceStarting.current) voiceCommandEpoch.current++;
+        stopVoice();
+      }
       else void ensureConnection();
     });
-    return () => s.remove();
+    const hidden = () => {
+      if (globalThis.document?.hidden) { voiceCommandEpoch.current++; stopVoice(); }
+    };
+    if (Platform.OS === "web") document.addEventListener("visibilitychange", hidden);
+    return () => { s.remove(); if (Platform.OS === "web") document.removeEventListener("visibilitychange", hidden); };
   }, []);
   function stopVoice() {
     voiceEpoch.current++;
@@ -394,24 +438,134 @@ function Kitchen() {
     stopVoice();
     const epoch = voiceEpoch.current;
     setSpeaking(true);
-    const connected = naturalVoice ? await ensureConnection() : null;
-    if (epoch !== voiceEpoch.current) return;
-    await speak(text, {
-      base: connected?.base || "",
-      token: connected?.token || "",
-      enabled: naturalVoice,
-      slow,
-      onDone: () => {
-        if (epoch === voiceEpoch.current) setSpeaking(false);
-      },
-      onFallback: () => {
-        if (epoch === voiceEpoch.current)
-          setNotice("Using your phone’s voice. You can keep cooking.");
-      },
-    });
+    try {
+      await voiceInput.suspend();
+      const connected = naturalVoice ? await ensureConnection() : null;
+      if (epoch !== voiceEpoch.current) return;
+      await speak(text, {
+        base: connected?.base || "",
+        token: connected?.token || "",
+        enabled: naturalVoice,
+        slow,
+        onDone: () => {
+          if (epoch === voiceEpoch.current) setSpeaking(false);
+        },
+        onFallback: () => {
+          if (epoch === voiceEpoch.current)
+            setNotice("Using your phone’s voice. You can keep cooking.");
+        },
+      });
+    } finally {
+      voiceInput.resume();
+      if (epoch === voiceEpoch.current) setSpeaking(false);
+    }
+  }
+  function voiceContext(): CommandContext {
+    return { recipe, screen, step, helperChecked, safetyAccepted: safetyAccepted === current.id, remaining, timerRunning: deadline !== null };
+  }
+  async function beginRecipeVoice() {
+    const operation = ++voiceCommandEpoch.current;
+    setVoiceHeard("");
+    setVoiceReply("");
+    stopVoice();
+    voiceStarting.current = true;
+    let started = false;
+    try { started = await voiceInput.start(); }
+    finally { voiceStarting.current = false; }
+    if (!started || operation !== voiceCommandEpoch.current) return;
+    const message = screen === "cook"
+      ? recipeStepSpeech(voiceContext())
+      : `Talk to your recipe is on. Say "ingredients" or "tools" to hear what you need. Say "start cooking" when ready.${recipe.origin === "gemini" && !helperChecked ? ' First, check this recipe with your trusted helper.' : ""}`;
+    setVoiceReply("Voice commands are on.");
+    await narrate(message);
+  }
+  async function endRecipeVoice() {
+    voiceCommandEpoch.current++;
+    stopVoice();
+    await voiceInput.stop();
+    setVoiceReply("Microphone off. You can still use the buttons.");
+  }
+  async function prepareCookingTimer() {
+    if (!voiceModeRef.current || Platform.OS === "web") return prepareTimerSound();
+    await voiceInput.suspend();
+    try { return await prepareTimerSound(); }
+    finally { voiceInput.resume(); }
+  }
+  async function announceTimerEnd() {
+    const epoch = voiceEpoch.current;
+    if (voiceModeRef.current) {
+      await voiceInput.suspend();
+      try {
+        if (epoch !== voiceEpoch.current) return;
+        await playTimerSound();
+        if (epoch === voiceEpoch.current) await narrate('Timer finished. Check the instruction before continuing. Say "repeat" to hear it again, or "done" when you have finished the step.');
+      } finally { voiceInput.resume(); }
+    } else {
+      await playTimerSound();
+      if (voice && epoch === voiceEpoch.current) await narrate("Timer finished. Check the instruction before continuing.");
+    }
+  }
+  async function handleVoiceCommand(transcript: string) {
+    if (screen !== "detail" && screen !== "cook") return;
+    const operation = ++voiceCommandEpoch.current;
+    const stillCurrent = () => operation === voiceCommandEpoch.current;
+    const recipeTerms = terms.filter(item => recipe.steps.some(s => s.terms.includes(item.id)));
+    const command = parseRecipeCommand(transcript, recipeTerms);
+    const plan = planRecipeCommand(command, voiceContext());
+    setVoiceHeard(transcript.slice(0, 240));
+    setVoiceReply(command.kind === "ingredients" ? "Reading the ingredients and allergy labels."
+      : command.kind === "tools" ? "Reading the tools and equipment."
+        : command.kind === "repeat" ? "Reading this again."
+          : plan.action === "accept-safety" ? "Safety check confirmed. Opening the step."
+            : plan.message);
+    if (plan.action === "none") { if (stillCurrent()) await narrate(plan.message); return; }
+    if (plan.action === "stop" || plan.action === "break" || plan.action === "help") {
+      await voiceInput.stop();
+      if (!stillCurrent()) return;
+      // Keep the cooking screen and any running timer intact during a break.
+      await narrate(plan.message);
+      return;
+    }
+    if (plan.action === "start") {
+      setStep(0);
+      setScreen("cook");
+      return;
+    }
+    if (plan.action === "reviewed") setHelperChecked(true);
+    if (plan.action === "accept-safety") {
+      setSafetyReady(true);
+      setSafetyAccepted(current.id);
+    }
+    if (plan.action === "next") {
+      stopVoice();
+      stopTimerSound();
+      if (step === recipe.steps.length - 1) {
+        setHistory(h => [...h, recipe.id]);
+        setResume(null);
+        await voiceInput.stop();
+        if (!stillCurrent()) return;
+        await narrate(plan.message);
+        if (!stillCurrent()) return;
+        setScreen("done");
+      } else setStep(s => s + 1);
+      return;
+    }
+    if (plan.action === "previous") { setStep(s => Math.max(0, s - 1)); return; }
+    if (plan.action === "timer-start") {
+      await prepareCookingTimer();
+      if (!stillCurrent()) return;
+      const seconds = remaining || current.timer || 0;
+      setRemaining(seconds);
+      setDeadline(Date.now() + seconds * 1000);
+    }
+    if (plan.action === "timer-pause") { stopTimerSound(); setDeadline(null); }
+    if (plan.action === "timer-reset") { stopTimerSound(); setDeadline(null); setRemaining(current.timer || 0); }
+    if (stillCurrent()) await narrate(plan.message);
   }
   function navigate(t: Tab) {
+    voiceCommandEpoch.current++;
     abandonSearch();
+    void voiceInput.stop();
     stopVoice();
     setQuery("");
     setCorrectedQuery(null);
@@ -423,7 +577,11 @@ function Kitchen() {
     setNotice("");
   }
   function open(r: Recipe) {
+    voiceCommandEpoch.current++;
     abandonSearch();
+    void voiceInput.stop();
+    setVoiceHeard("");
+    setVoiceReply("");
     stopVoice();
     setSelected(r.id);
     setStep(0);
@@ -510,6 +668,8 @@ function Kitchen() {
     const previousId = requestedRecipeId(recipeRequests, input);
     const previous = recipes.find(r => r.id === previousId);
     if (previous) {
+      setRecipeRequests(all => rememberRecipeRequest(all, originalQuery, previous.id));
+      void recipeHistory.record({ originalQuery, query: input, recipeId: previous.id, recipeTitle: previous.title });
       setCategory("All");
       setRanked([previous.id]);
       open(previous);
@@ -527,6 +687,8 @@ function Kitchen() {
       setCategory("All");
       setRanked(readyRecipes.map((r) => r.id));
       if (readyRecipes.length === 1) {
+        setRecipeRequests(all => rememberRecipeRequest(all, originalQuery, readyRecipes[0].id));
+        void recipeHistory.record({ originalQuery, query: input, recipeId: readyRecipes[0].id, recipeTitle: readyRecipes[0].title });
         open(readyRecipes[0]);
         if (correction) setNotice(`Using “${correction}” for this search.`);
       }
@@ -562,7 +724,7 @@ function Kitchen() {
             "Content-Type": "application/json",
             Authorization: "Bearer " + active.token,
           },
-          body: JSON.stringify({ query: input }),
+          body: JSON.stringify({ query: input, originalQuery }),
           signal: request.signal,
         },
         75000,
@@ -616,6 +778,7 @@ function Kitchen() {
         );
       setCustomRecipes((all) => [...all.filter((r) => r.id !== next.id), next]);
       setRecipeRequests(all => rememberRecipeRequest(all, originalQuery, next.id));
+      void recipeHistory.refresh();
       setRanked([next.id]);
       setCategory("All");
       setSelected(next.id);
@@ -771,6 +934,22 @@ function Kitchen() {
                 onShowLibrary={showLibrary}
                 large={large}
               />
+              {tab === "discover" && (
+                <RecentSearches
+                  items={recipeHistory.items}
+                  localItems={localSearchItems}
+                  busy={recipeHistory.busy}
+                  error={recipeHistory.error}
+                  large={large}
+                  onSearch={value => void search(value)}
+                  onRefresh={() => void recipeHistory.refresh()}
+                  onClear={async () => {
+                    const cleared = await recipeHistory.clear();
+                    if (cleared) setRecipeRequests([]);
+                    return cleared;
+                  }}
+                />
+              )}
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -868,6 +1047,19 @@ function Kitchen() {
                 </Text>
               </View>
             </>
+          )}
+          {(screen === "detail" || screen === "cook") && (
+            <RecipeVoiceControls
+              active={voiceInput.active}
+              status={voiceInput.status}
+              speaking={speaking}
+              error={voiceInput.error}
+              heard={voiceHeard}
+              response={voiceReply}
+              large={large}
+              onStart={() => void beginRecipeVoice()}
+              onStop={() => void endRecipeVoice()}
+            />
           )}
           {screen === "detail" && (
             <>
@@ -1112,9 +1304,9 @@ function Kitchen() {
                       requestAnimationFrame(() =>
                         scroll.current?.scrollTo({ y: 0, animated: false }),
                       );
-                      if (voice)
+                      if (voice || voiceInput.active)
                         void narrate(
-                          current.title + ". " + current.instruction,
+                          voiceInput.active ? recipeStepSpeech({ ...voiceContext(), safetyAccepted: true }) : current.title + ". " + current.instruction,
                         );
                     }}
                   />
@@ -1208,7 +1400,7 @@ function Kitchen() {
                               stopTimerSound();
                               setDeadline(null);
                             } else {
-                              void prepareTimerSound();
+                              void prepareCookingTimer();
                               const n = remaining || current.timer || 20;
                               setRemaining(n);
                               setDeadline(Date.now() + n * 1000);

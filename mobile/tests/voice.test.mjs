@@ -144,3 +144,23 @@ test("successful server narration completes once; disabled mode makes no server 
   assert.equal(calls, 1);
   assert.equal(voice.spoken[0].text, "Serve");
 });
+
+test("cancelled device narration waits for native stop before releasing the microphone barrier", async () => {
+  const nativeStop = deferred();
+  let stopCalls = 0, speaking = false, settled = false, done = 0;
+  const voice = setup({
+    stopDevice: () => ++stopCalls === 1 ? Promise.resolve() : nativeStop.promise,
+    speakDevice: () => { speaking = true; },
+  });
+  const narration = voice.speak("The pan is hot.", { enabled: false, onDone: () => done++ })
+    .then(() => { settled = true; });
+  await turn();
+  assert.equal(speaking, true);
+  const stopping = voice.stop();
+  await turn();
+  assert.equal(settled, false, "capture must remain suspended until native speech stops");
+  nativeStop.resolve();
+  await Promise.all([stopping, narration]);
+  assert.equal(settled, true);
+  assert.equal(done, 0);
+});

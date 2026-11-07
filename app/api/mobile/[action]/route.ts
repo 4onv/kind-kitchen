@@ -6,4 +6,5 @@ import catalog from "../../../../server/catalog.json";
 const handle = createCloudApi({ config: env, catalog });
 export const GET = (request: Request) => handle(request);
 export const POST = (request: Request) => handle(request);
+export const DELETE = (request: Request) => handle(request);
 export const OPTIONS = (request: Request) => handle(request);

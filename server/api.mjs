@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { ApiError, validateCatalog, createServices } from './services.mjs';
+import { MAX_VOICE_BODY, validateVoiceCommand, VoiceCommandError } from './voice-command.mjs';
 export { ApiError, validateCatalog, localSearch, createServices } from './services.mjs';
 
 const MAX_BODY = 12_000;
@@ -45,10 +46,10 @@ export function createPairingLimiter() {
 }
 
 
-async function readBody(req) {
+async function readBody(req, maxBody = MAX_BODY) {
   const chunks = []; let length = 0;
-  for await (const chunk of req) { length += chunk.length; if (length <= MAX_BODY) chunks.push(chunk); }
-  if (length > MAX_BODY) throw new ApiError(413, 'Request too large.');
+  for await (const chunk of req) { length += chunk.length; if (length <= maxBody) chunks.push(chunk); }
+  if (length > maxBody) throw new ApiError(413, 'Request too large.');
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
   catch { throw new ApiError(400, 'Send a valid JSON object.'); }
 }
@@ -59,6 +60,7 @@ export function createApi({ catalog: rawCatalog, config = process.env, fetchImpl
   const allowedOrigins = new Set((config.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean));
   const pairing = createPairingLimiter();
   const limits = new Map(); let active = 0;
+  const voiceLimits = new Map(); let voiceGlobal = { day: -1, count: 0 };
   const server = createServer(async (req, res) => {
     const json = (status, data) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(data)); };
     res.setHeader('Cache-Control', 'no-store'); res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -110,7 +112,7 @@ export function createApi({ catalog: rawCatalog, config = process.env, fetchImpl
         naturalVoice: !!(config.ELEVENLABS_API_KEY && config.ELEVENLABS_VOICE_ID),
       });
     }
-    if (!['/search', '/recipe', '/narrate'].includes(path)) return json(404, { error: 'Not found.' });
+    if (!['/search', '/recipe', '/narrate', '/voice-command'].includes(path)) return json(404, { error: 'Not found.' });
     if (req.method !== 'POST') return json(405, { error: 'Use POST for this endpoint.' });
     if (!req.headers['content-type']?.toLowerCase().startsWith('application/json')) return json(415, { error: 'Send application/json.' });
     const time = now(), ip = req.socket.remoteAddress || 'unknown';
@@ -122,8 +124,27 @@ export function createApi({ catalog: rawCatalog, config = process.env, fetchImpl
     if (active >= 4) { res.setHeader('Retry-After', '3'); return json(429, { error: 'Server is busy. Please try again shortly.' }); }
     active++;
     try {
-      const body = await readBody(req);
+      const body = await readBody(req, path === '/voice-command' ? MAX_VOICE_BODY : MAX_BODY);
       if (!body || typeof body !== 'object' || Array.isArray(body)) throw new ApiError(400, 'Send a JSON object.');
+      if (path === '/voice-command') {
+        let audio;
+        try { audio = validateVoiceCommand(body); }
+        catch (error) { if (error instanceof VoiceCommandError) throw new ApiError(error.status, error.message); throw error; }
+        if (!config.GEMINI_API_KEY) throw new ApiError(503, 'Voice commands are temporarily unavailable. Use the buttons for now.');
+        const hour = Math.floor(time / 3600000), day = Math.floor(time / 86400000);
+        for (const [key, state] of voiceLimits) if (state.hour !== hour) voiceLimits.delete(key);
+        const state = voiceLimits.get(ip) || { hour, count: 0 };
+        if (voiceGlobal.day !== day) voiceGlobal = { day, count: 0 };
+        const configured = Number(config.MOBILE_VOICE_COMMAND_DAILY_LIMIT);
+        const daily = Number.isSafeInteger(configured) && configured > 0 ? Math.min(configured, 10000) : 1000;
+        if (state.count >= 120 || voiceGlobal.count >= daily) {
+          const seconds = Math.ceil(((state.count >= 120 ? (hour + 1) * 3600000 : (day + 1) * 86400000) - time) / 1000);
+          res.setHeader('Retry-After', String(seconds));
+          return json(429, { error: 'Voice commands have reached their current allowance. Use the buttons for now.', code: state.count >= 120 ? 'VOICE_DEVICE_LIMIT' : 'VOICE_SERVICE_LIMIT', retryAfter: seconds });
+        }
+        state.count++; voiceLimits.set(ip, state); voiceGlobal.count++;
+        return json(200, await services.voiceCommand(audio));
+      }
       if (path === '/search' || path === '/recipe') {
         if (typeof body.query !== 'string' || !body.query.trim() || body.query.length > 180) throw new ApiError(400, 'Search must be between 1 and 180 characters.');
         return json(200, await (path === '/recipe' ? services.recipe(body.query.trim()) : services.search(body.query.trim())));

@@ -87,6 +87,9 @@ export function createVoiceController(ports: VoicePorts) {
         done();
       }
     });
+    // Abort releases the speech promise before native Speech.stop necessarily
+    // finishes. Keep callers' microphone barriers held until the speaker is quiet.
+    await stopBarrier;
     finish();
   }
 

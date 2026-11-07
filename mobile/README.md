@@ -20,7 +20,17 @@ The published app uses the HTTPS API at `/api/mobile` on the Kind Kitchen hosted
 
 Typing filters the recipe library. Tap Find a recipe to reuse matching saved recipes immediately, or ask Gemini for a new guide with microsteps, timers, hazard checks, and vocabulary explanations. This generates a recipe; it is not a search of third-party recipe websites. New AI recipes require a helper review before cooking. The server rejects malformed or incomplete drafts. A second Gemini model can handle overload or timeout within a two-attempt, 60-second total budget. Failures stay in the search screen with retry and ready-recipe choices. Returning home clears filters and shows the full library.
 
-Natural voice sends text through the hosted authenticated `/narrate` endpoint to ElevenLabs. `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` remain server secrets. Playback uses expo-audio with temporary-file cleanup. Failed narration falls back to the phone's voice with a visible notice. Turning off Natural voice avoids remote narration. STOP, navigation, and leaving the app cancel speech. Voice mode reads steps aloud; it does not recognize spoken commands.
+Natural voice sends text through the hosted authenticated `/narrate` endpoint to ElevenLabs. `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` remain server secrets. Playback uses expo-audio with temporary-file cleanup. Failed narration falls back to the phone's voice with a visible notice. Turning off Natural voice avoids remote narration. STOP, navigation, and leaving the app cancel speech.
+
+## Talk to your recipe
+
+Open a recipe, tap **Turn microphone on**, and allow microphone access. Say “ingredients”, “tools”, “start cooking”, “I am done this step”, “repeat”, “previous step”, “start timer”, “pause timer”, or “what can I say”. Say “explain” followed by a known kitchen word for its saved explanation. “Stop listening”, “take a break”, and “I need help” turn listening off. Wait for the app to finish speaking before the next command.
+
+Recipe reviews and safety gates use their own explicit spoken confirmations. Generic “yes” or “done” cannot accept them. A required timer must finish before voice commands advance the step. Unknown or negated speech does not trigger an action. This is command-based navigation, not unrestricted AI cooking advice.
+
+Native Expo Go records short foreground clips with expo-audio and sends speech to the authenticated Gemini transcription endpoint. Silence is not uploaded, clips are removed from the phone's temporary storage, and the app does not store recordings or transcripts on its server. Supported browsers use browser speech recognition, with short audio capture as a fallback. Speech recognition services may process audio under their own policies. Listening pauses before narration starts and stops on backgrounding; keep the app visible. Physical iPhone/Android microphone validation remains necessary.
+
+Recent searches combine local request history with a private database list for the current signed installation. The server retains up to 20 successful requests for 30 days; the app's local saved recipes remain until removed. Clearing history keeps saved recipes. Anonymous installations are not cross-device accounts: reinstalling, clearing browser data, or losing a session may create a new history identity.
 
 ## Features and limits
 
