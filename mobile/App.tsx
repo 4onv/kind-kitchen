@@ -18,7 +18,6 @@ import {
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import * as Speech from "expo-speech";
 import { useKeepAwake } from "expo-keep-awake";
 import VisualGuide from "./src/VisualGuide";
 import MealArt from "./src/MealArt";
@@ -26,7 +25,7 @@ import rawRecipes from "./src/recipes.json";
 import rawTerms from "./src/terms.json";
 import type { Recipe, Term } from "./src/types";
 import { readState, saveState, readToken, saveToken } from "./src/storage";
-import { deviceSpeak } from "./src/voice";
+import { speak, stop } from "./src/voice";
 import { parseGeneratedRecipe } from "./src/generatedRecipes";
 import PhotoCreditsModal from "./src/PhotoCreditsModal";
 import { fetchWithTimeout } from "./src/network";
@@ -152,6 +151,7 @@ function Kitchen() {
     [resume, setResume] = useState<{ id: string; step: number } | null>(null);
   const [voice, setVoice] = useState(false),
     [slow, setSlow] = useState(true),
+    [naturalVoice, setNaturalVoice] = useState(true),
     [large, setLarge] = useState(false),
     [base, setBase] = useState(process.env.EXPO_PUBLIC_API_URL || ""),
     [token, setToken] = useState(""),
@@ -201,6 +201,7 @@ function Kitchen() {
         setLarge(s.large === true);
         setSlow(s.slow !== false);
         setVoice(s.voice === true);
+        setNaturalVoice(s.naturalVoice !== false);
         if (typeof s.base === "string") setBase(s.base);
         if (
           s.resume &&
@@ -260,6 +261,7 @@ function Kitchen() {
         large,
         slow,
         voice,
+        naturalVoice,
         base,
         resume,
         customRecipes,
@@ -270,6 +272,7 @@ function Kitchen() {
     large,
     slow,
     voice,
+    naturalVoice,
     base,
     resume,
     customRecipes,
@@ -320,15 +323,25 @@ function Kitchen() {
   }, []);
   function stopVoice() {
     voiceEpoch.current++;
-    void Speech.stop();
+    void stop();
     setSpeaking(false);
   }
   async function narrate(text: string) {
     stopVoice();
     const epoch = voiceEpoch.current;
     setSpeaking(true);
-    deviceSpeak(text, slow, () => {
-      if (epoch === voiceEpoch.current) setSpeaking(false);
+    await speak(text, {
+      base,
+      token,
+      enabled: naturalVoice,
+      slow,
+      onDone: () => {
+        if (epoch === voiceEpoch.current) setSpeaking(false);
+      },
+      onFallback: () => {
+        if (epoch === voiceEpoch.current)
+          setNotice("Using your phone’s voice. You can keep cooking.");
+      },
     });
   }
   function navigate(t: Tab) {
@@ -1117,6 +1130,15 @@ function Kitchen() {
                   set: setSlow,
                 },
                 {
+                  name: "Natural voice",
+                  hint: "Use ElevenLabs when connected. Your phone’s voice works offline.",
+                  value: naturalVoice,
+                  set: (v: boolean) => {
+                    stopVoice();
+                    setNaturalVoice(v);
+                  },
+                },
+                {
                   name: "Larger instructions",
                   hint: "Make the important words bigger.",
                   value: large,
@@ -1143,15 +1165,18 @@ function Kitchen() {
                 text="Welcome to your kitchen. We will take this one step at a time."
               />
               <Text style={styles.caption}>
-                Your phone reads the steps aloud. No account is needed. On
-                iPhone, turn off Silent Mode to hear it.
+                Natural voice uses ElevenLabs through your kitchen connection.
+                If it is unavailable, your phone reads the words instead. Turn
+                off Silent Mode on iPhone so the phone voice can be heard.
               </Text>
               <View style={styles.note}>
                 <Text style={styles.cardTitle}>Your privacy matters.</Text>
                 <Text style={styles.body}>
                   Recipes, favourites, and progress stay on this device.
                   Connected recipe search sends your request to Gemini through
-                  the private server. Narration uses your phone’s voice.
+                  the private server. Natural voice sends the words being read
+                  to ElevenLabs through that server. Turn it off to use only
+                  your phone’s voice.
                 </Text>
               </View>
               <Button

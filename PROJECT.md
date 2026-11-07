@@ -10,7 +10,7 @@ The unrelated Core Competencies content above the cooking brief in the second im
 
 ## Architecture
 
-Native app -> authenticated Node API -> Gemini recipe generation. Narration uses the device voice.
+Native app -> authenticated Node API -> Gemini recipe generation and ElevenLabs narration. Device voice is the automatic fallback and an optional offline-only mode. Provider credentials remain on the server.
 
 The starter recipe library works offline. Newly generated recipes require a helper review before cooking. The phone remains useful without provider access. Provider keys stay server-side. The development pairing token grants access only to this local API; deploy with HTTPS and per-user authentication before public release.
 

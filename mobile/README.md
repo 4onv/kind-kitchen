@@ -12,13 +12,13 @@ Native React Native + Expo app for iPhone, iPad and Android. The earlier web pro
 
 The recipe library, guides, favourites, saved progress, and device voice work without the API server. Device speech on iPhone may require Silent Mode to be off.
 
-## Gemini and device narration
+## Gemini and narration
 
 See `../server/README.md`. Keep the Gemini API key in `server/.env`, never in the app bundle. Set `EXPO_PUBLIC_API_URL` to the computer's LAN address. Pair using the private development QR code or enter the separate pairing token in Settings > Connection settings. SecureStore keeps the token on the phone; it is never committed.
 
 Typing filters your saved library. Press the search arrow to ask Gemini for a new recipe with clear microsteps, timers, hazard checks, and vocabulary explanations. This generates a recipe from the request; it is not advertised as a search of third-party recipe websites. New AI recipes require a helper review before starting, and the server rejects malformed instructions or unsupported high-risk preparations. A provider failure is shown honestly; starter and saved recipes remain available.
 
-Narration uses expo-speech and the phone's built-in voice. ElevenLabs is not required and the phone makes no narration API calls. Voice mode reads steps aloud; it does not recognize spoken commands.
+Natural voice sends the words being read to the private server's authenticated `/narrate` endpoint, which calls ElevenLabs. Configure `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` only in `server/.env`. Playback uses expo-audio; temporary audio is removed afterward. Failed or unconfigured narration automatically falls back to expo-speech and the phone's built-in voice. Turning off Natural voice avoids remote narration calls. STOP, navigation, and leaving the app cancel pending speech and playback. Voice mode reads steps aloud; it does not recognize spoken commands.
 
 ## Features and limits
 

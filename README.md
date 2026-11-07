@@ -12,7 +12,7 @@ A native cooking companion for adults with developmental disabilities, built for
 - Read-aloud guidance, slower voice, larger instructions, screen-reader labels, and Reduced Motion support.
 - Saved favourites and resumable cooking progress stored on the device, with foreground timers while cooking.
 - Ask Gemini for a recipe by name or ingredients. New recipes include timers, vocabulary help, safety gates, and a helper review before cooking; accepted results save on the phone.
-- Built-in device narration, with no ElevenLabs account or key required.
+- ElevenLabs natural narration through the private server, with built-in device voice as an automatic fallback and an offline option.
 
 ## Start developing
 
@@ -44,11 +44,11 @@ npm test
 npx expo export --platform all
 ```
 
-Tests cover recipe references, helper gates, measurements, API authentication, validation, rate limits, provider fallbacks, and narration caching.
+Tests cover recipe references, helper gates, measurements, API authentication, validation, rate limits, provider fallbacks, narration caching, and cancellation during speech requests or playback.
 
 ## Current boundaries
 
-This is a development prototype with starter recipes, Gemini-created recipe drafts, real sourced photographs, and spoken instructions. It does not yet provide unrestricted recipe imports, real demonstration videos, speech commands, cloud accounts, or background timer notifications. App Store signing and submission have not been performed. A live Gemini request produced a validated banana-yogurt guide; other requests failed validation, timed out, or returned provider errors. Live generation is not yet consistently reliable. Starter and saved recipes remain usable. Narration uses the phone’s own voice.
+This is a development prototype with starter recipes, Gemini-created recipe drafts, real sourced photographs, and spoken instructions. It does not yet provide unrestricted recipe imports, real demonstration videos, speech commands, cloud accounts, or background timer notifications. App Store signing and submission have not been performed. A live Gemini request produced a validated banana-yogurt guide; other requests failed validation, timed out, or returned provider errors. Live generation is not yet consistently reliable. Starter and saved recipes remain usable. Natural voice requires ElevenLabs credentials on the server; the phone voice works without them.
 
 Recipes and accessibility need partner review and testing with intended users before independent real-world cooking. An in-app acknowledgement cannot verify that a helper is present. UI text addresses adults respectfully and supports choice and independence.
 
