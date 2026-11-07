@@ -21,6 +21,9 @@ export type Step = {
   safety?: { title: string; message: string; helper: boolean };
 };
 export type Recipe = {
+  origin?: "gemini";
+  glossary?: Term[];
+  sources?: { title: string; url: string }[];
   id: string;
   title: string;
   description: string;

@@ -1,6 +1,7 @@
 node_modules/
 .expo/
 dist/
+dist-ios-sdk58/
 .env*
 !.env.example
 *.jks

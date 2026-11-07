@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { generateRecipePlan, RecipePlanError } from './recipe-plan.mjs';
 
 const MAX_BODY = 12_000;
 const MAX_AUDIO = 8 * 1024 * 1024;
@@ -61,6 +62,7 @@ async function boundedResponse(response, maxBytes) {
 
 export function createServices({ catalog, config, fetchImpl = fetch }) {
   const cache = new Map(); let cacheBytes = 0;
+  const recipeCache = new Map();
   return {
     async search(query) {
       const fallback = message => ({ recipes: localSearch(query, catalog), provider: 'local', message });
@@ -88,6 +90,20 @@ export function createServices({ catalog, config, fetchImpl = fetch }) {
         return fallback(error?.name === 'TimeoutError'
           ? 'Gemini is taking too long. Showing local matches instead.'
           : 'Gemini is unavailable. Showing local matches instead.');
+      }
+    },
+    async recipe(query) {
+      const key = query.trim().toLowerCase();
+      const existing = recipeCache.get(key);
+      if (existing && Date.now() - existing.time < 3600000) return structuredClone(existing.value);
+      try {
+        const value = await generateRecipePlan(query, { config, fetchImpl });
+        if (recipeCache.size >= 20) recipeCache.delete(recipeCache.keys().next().value);
+        recipeCache.set(key, { time: Date.now(), value });
+        return structuredClone(value);
+      } catch (error) {
+        if (error instanceof RecipePlanError) throw new ApiError(error.status, error.message);
+        throw error;
       }
     },
     async narrate(text, slow) {
@@ -146,22 +162,23 @@ export function createApi({ catalog: rawCatalog, config = process.env, fetchImpl
     const path = new URL(req.url, 'http://localhost').pathname;
     if (path === '/health' && req.method === 'GET') return json(200, { ok: true, service: 'kind-kitchen-mobile', recipes: catalog.length });
     if (!authorized(req.headers.authorization, config.MOBILE_API_TOKEN)) return json(401, { error: 'Connect the app with its server access token.' });
-    if (!['/search', '/narrate'].includes(path)) return json(404, { error: 'Not found.' });
+    if (!['/search', '/recipe', '/narrate'].includes(path)) return json(404, { error: 'Not found.' });
     if (req.method !== 'POST') return json(405, { error: 'Use POST for this endpoint.' });
     if (!req.headers['content-type']?.toLowerCase().startsWith('application/json')) return json(415, { error: 'Send application/json.' });
     const time = now(), ip = req.socket.remoteAddress || 'unknown';
     for (const [key, state] of limits) if (time - state.start >= 60_000) limits.delete(key);
     if (limits.size >= 5000 && !limits.has(ip)) return json(429, { error: 'Server is busy. Please try in a minute.' });
-    const limit = limits.get(ip) || { start: time, count: 0 }; limit.count++; limits.set(ip, limit);
+    const limit = limits.get(ip) || { start: time, count: 0, recipeCount: 0 }; limit.count++; limits.set(ip, limit);
+    if (path === '/recipe' && ++limit.recipeCount > 6) { res.setHeader('Retry-After', '60'); return json(429, { error: 'Please wait a minute before requesting another new recipe.' }); }
     if (limit.count > 60) { res.setHeader('Retry-After', '60'); return json(429, { error: 'Please wait a minute before trying again.' }); }
     if (active >= 4) { res.setHeader('Retry-After', '3'); return json(429, { error: 'Server is busy. Please try again shortly.' }); }
     active++;
     try {
       const body = await readBody(req);
       if (!body || typeof body !== 'object' || Array.isArray(body)) throw new ApiError(400, 'Send a JSON object.');
-      if (path === '/search') {
+      if (path === '/search' || path === '/recipe') {
         if (typeof body.query !== 'string' || !body.query.trim() || body.query.length > 180) throw new ApiError(400, 'Search must be between 1 and 180 characters.');
-        return json(200, await services.search(body.query.trim()));
+        return json(200, await (path === '/recipe' ? services.recipe(body.query.trim()) : services.search(body.query.trim())));
       }
       if (typeof body.text !== 'string' || !body.text.trim() || body.text.length > 1800 || (body.slow !== undefined && typeof body.slow !== 'boolean')) throw new ApiError(400, 'Provide 1–1,800 characters and an optional slow boolean.');
       const audio = await services.narrate(body.text.trim(), body.slow === true);

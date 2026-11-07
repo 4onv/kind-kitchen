@@ -1,0 +1,581 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  validateRecipePlan,
+  generateRecipePlan,
+  RecipePlanError,
+} from "./recipe-plan.mjs";
+import { createServices, createApi } from "./api.mjs";
+import { once } from "node:events";
+
+function fixture() {
+  const step = (title, instruction, visual = "gather", extra = {}) => ({
+    title,
+    instruction,
+    visual,
+    terms: [],
+    timer: null,
+    safety: null,
+    ...extra,
+  });
+  return {
+    title: "Banana yogurt bowl",
+    description: "A simple banana and yogurt breakfast.",
+    minutes: 10,
+    servings: 1,
+    category: "Breakfast",
+    tags: ["banana", "no-cook"],
+    allergens: [],
+    ingredients: [
+      { name: "Banana", amount: "1 medium banana" },
+      { name: "Plain yogurt", amount: "2 tablespoons (30 mL)" },
+    ],
+    tools: ["Bowl", "Spoon", "15 mL measuring spoon", "Soap", "Clean towel"],
+    glossary: [],
+    steps: [
+      step(
+        "Wash your hands",
+        "Wash your hands with soap and running water for 20 seconds.",
+        "wash",
+        { timer: 20 },
+      ),
+      step("Dry your hands", "Dry your hands with a clean towel.", "wash"),
+      step("Set out a bowl", "Put a clean bowl on the table."),
+      step("Peel the banana", "Pull the banana skin down with your fingers."),
+      step(
+        "Break the banana",
+        "Break the banana into small pieces with your fingers over the bowl.",
+      ),
+      step(
+        "Measure the yogurt",
+        "Fill the 1 tablespoon measuring spoon with yogurt.",
+        "measure",
+      ),
+      step("Add the yogurt", "Put the measured yogurt into the bowl."),
+      step(
+        "Measure another spoon",
+        "Fill the 1 tablespoon measuring spoon with yogurt again.",
+        "measure",
+      ),
+      step(
+        "Add the second spoon",
+        "Put the measured yogurt into the same bowl.",
+      ),
+      step("Mix the food", "Stir the banana and yogurt with a spoon.", "mix"),
+      step(
+        "Put the yogurt away",
+        "Put the closed yogurt container back in the refrigerator.",
+      ),
+      step(
+        "Enjoy your breakfast",
+        "Eat your banana yogurt bowl with a spoon.",
+        "serve",
+      ),
+    ],
+  };
+}
+const response = (recipe) =>
+  Response.json({
+    candidates: [
+      {
+        content: {
+          parts: [
+            { text: JSON.stringify({ status: "ready", reason: "", recipe }) },
+          ],
+        },
+        groundingMetadata: {
+          groundingChunks: [
+            {
+              web: {
+                uri: "https://example.com/source",
+                title: "Provider source",
+              },
+            },
+          ],
+        },
+      },
+    ],
+  });
+
+test("generated recipes receive stable IDs, corrected vocabulary, and known allergen flags", () => {
+  const a = fixture();
+  a.glossary = [
+    {
+      id: "trick",
+      title: "Tablespoon",
+      description: "A huge amount.",
+      visual: "gather",
+      tip: "Guess.",
+    },
+  ];
+  a.steps[5].terms = ["trick"];
+  const result = validateRecipePlan(a);
+  assert.equal(result.id, validateRecipePlan(a).id);
+  assert.equal(result.origin, "gemini");
+  assert.match(result.id, /^ai-[a-f0-9]{20}$/);
+  assert.ok(result.allergens.includes("Milk"));
+  const help = result.glossary.find((t) => t.title === "Tablespoon");
+  assert.match(help.description, /15 millilitres/);
+  assert.ok(result.steps[5].terms.includes(help.id));
+  assert.ok(result.glossary.some((t) => t.title === "Stir"));
+  assert.ok(result.steps.every((s) => s.id.startsWith(result.id)));
+  assert.deepEqual(result.sources, []);
+});
+
+test("missing or inconsistent countdowns are rejected before reaching the app", () => {
+  for (const change of [
+    (s) => {
+      s.timer = null;
+    },
+    (s) => {
+      s.timer = 10;
+    },
+    (s) => {
+      s.timer = -20;
+    },
+    (s) => {
+      s.timer = Infinity;
+    },
+    (s) => {
+      s.instruction = "Wash your hands with soap for twenty seconds.";
+    },
+    (s) => {
+      s.instruction = "Wash your hands with soap for 20 to 30 seconds.";
+      s.timer = 30;
+    },
+  ]) {
+    const a = fixture();
+    change(a.steps[0]);
+    assert.throws(() => validateRecipePlan(a), RecipePlanError);
+  }
+  const waiting = fixture();
+  waiting.steps[2].instruction = "Wait for the food to cool.";
+  assert.throws(() => validateRecipePlan(waiting), RecipePlanError);
+  const hidden = fixture();
+  hidden.steps[2].timer = 30;
+  assert.throws(() => validateRecipePlan(hidden), RecipePlanError);
+});
+
+test("separate handwashing screens require wetting, soap, a timed rub, rinsing, and drying before food steps", () => {
+  const a = fixture();
+  const wash = (instruction, extra = {}) => ({
+    title: "Wash hands",
+    instruction,
+    visual: "wash",
+    terms: [],
+    timer: null,
+    safety: null,
+    ...extra,
+  });
+  a.steps.splice(
+    0,
+    2,
+    wash("Wet your hands with warm running water."),
+    wash("Put soap on your hands."),
+    wash("Rub your soapy hands together for 20 seconds.", { timer: 20 }),
+    wash("Rinse your hands with running water."),
+    wash("Dry your hands with a clean towel."),
+  );
+  assert.doesNotThrow(() => validateRecipePlan(a));
+  for (const index of [0, 1, 2, 3, 4]) {
+    const bad = structuredClone(a);
+    bad.steps.splice(index, 1);
+    assert.throws(() => validateRecipePlan(bad), RecipePlanError);
+  }
+  const short = structuredClone(a);
+  short.steps[2].instruction = "Rub your hands for 10 seconds.";
+  short.steps[2].timer = 10;
+  assert.throws(() => validateRecipePlan(short), RecipePlanError);
+});
+
+test("knife, appliance and hot steps cannot bypass helper gates through a benign visual key", () => {
+  for (const instruction of [
+    "Use a knife to cut the banana.",
+    "Ask your helper to preheat the oven.",
+    "Pour hot water into the bowl.",
+    "Open the can with a can opener.",
+    "Turn on the blender.",
+  ]) {
+    const a = fixture();
+    a.steps[2].instruction = instruction;
+    assert.throws(() => validateRecipePlan(a), RecipePlanError);
+    a.steps[2].safety = {
+      title: "Wait for your helper",
+      message:
+        "This tool can hurt. Keep your hands away. Your helper does this action.",
+      helper: false,
+    };
+    assert.throws(() => validateRecipePlan(a), RecipePlanError);
+    a.steps[2].safety.helper = true;
+    assert.doesNotThrow(() => validateRecipePlan(a));
+  }
+});
+
+test("unusable references, unsafe food preparations, and malformed shape are rejected", () => {
+  for (const change of [
+    (a) => a.steps[0].terms.push("missing"),
+    (a) => (a.ingredients[0].amount = "some"),
+    (a) => (a.ingredients[0].name = "Raw chicken"),
+    (a) => (a.ingredients[0].name = "Chicken breast"),
+    (a) => (a.ingredients[0].name = "Egg"),
+    (a) => (a.steps[2].instruction = "Deep-fry the banana."),
+    (a) => (a.minutes = NaN),
+    (a) => (a.servings = 100),
+    (a) => (a.steps = []),
+    (a) =>
+      (a.glossary = [
+        {
+          id: "duplicate",
+          title: "x",
+          description: "x",
+          visual: "gather",
+          tip: "x",
+        },
+        {
+          id: "duplicate",
+          title: "x",
+          description: "x",
+          visual: "gather",
+          tip: "x",
+        },
+      ]),
+  ]) {
+    const a = fixture();
+    change(a);
+    assert.throws(() => validateRecipePlan(a), RecipePlanError);
+  }
+});
+
+test("Gemini recipe request is structured, bounded, private, and does not claim web search", async () => {
+  let sent;
+  const result = await generateRecipePlan("banana yogurt", {
+    config: { GEMINI_API_KEY: "private-test-key" },
+    fetchImpl: async (url, options) => {
+      sent = { url, options };
+      return response(fixture());
+    },
+  });
+  assert.equal(result.provider, "gemini");
+  assert.equal(result.recipe.sources[0].url, "https://example.com/source");
+  assert.equal(sent.options.headers["x-goog-api-key"], "private-test-key");
+  assert.ok(!sent.options.body.includes("private-test-key"));
+  assert.ok(!sent.url.includes("private-test-key"));
+  const request = JSON.parse(sent.options.body);
+  assert.equal(request.tools, undefined);
+  assert.equal(request.generationConfig.responseMimeType, "application/json");
+  assert.ok(request.generationConfig.responseJsonSchema);
+  assert.match(sent.url, /models\/gemini-flash-latest:generateContent$/);
+  assert.match(request.systemInstruction.parts[0].text, /one physical action/);
+  assert.match(request.systemInstruction.parts[0].text, /timers whenever/);
+  assert.match(result.message, /helper.*review/);
+});
+
+test("unavailable, unsuitable, and malformed provider answers are never presented as generated recipes", async () => {
+  for (const fetchImpl of [
+    async () => new Response("secret", { status: 503 }),
+    async () => {
+      throw new DOMException("secret", "TimeoutError");
+    },
+    async () => Response.json({ steps: [] }),
+    async () => response({ ...fixture(), steps: [] }),
+  ]) {
+    await assert.rejects(
+      generateRecipePlan("banana", {
+        config: { GEMINI_API_KEY: "secret" },
+        fetchImpl,
+      }),
+      (e) =>
+        e instanceof RecipePlanError &&
+        [502, 503].includes(e.status) &&
+        !e.message.includes("secret"),
+    );
+  }
+  await assert.rejects(
+    generateRecipePlan("deep-fried chips", {
+      config: {},
+      fetchImpl: () => {
+        throw Error("Must not call");
+      },
+    }),
+    (e) => e.status === 422,
+  );
+  await assert.rejects(
+    generateRecipePlan("banana", { config: {} }),
+    (e) => e.status === 503,
+  );
+  await assert.rejects(
+    generateRecipePlan("banana", {
+      config: { GEMINI_API_KEY: "test" },
+      fetchImpl: async () =>
+        Response.json({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      status: "unsupported",
+                      reason: "not suitable",
+                      recipe: null,
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+    }),
+    (e) => e.status === 422,
+  );
+});
+
+test("cached recipe results save provider calls and cannot be mutated by clients", async () => {
+  let calls = 0;
+  const service = createServices({
+    catalog: [],
+    config: { GEMINI_API_KEY: "test" },
+    fetchImpl: async () => {
+      calls++;
+      return response(fixture());
+    },
+  });
+  const a = await service.recipe("banana");
+  a.recipe.title = "changed";
+  const b = await service.recipe("BANANA");
+  assert.equal(calls, 1);
+  assert.equal(b.recipe.title, "Banana yogurt bowl");
+});
+
+test("one correction repairs an invalid guide, uses the remaining budget, and caches only the valid result", async (t) => {
+  let calls = 0,
+    clock = 0;
+  const requests = [],
+    timeouts = [];
+  const bad = fixture();
+  bad.steps[0].timer = null;
+  t.mock.method(AbortSignal, "timeout", (ms) => {
+    timeouts.push(ms);
+    return new AbortController().signal;
+  });
+  const corrected = await generateRecipePlan("banana yogurt", {
+    config: { GEMINI_API_KEY: "test" },
+    now: () => clock,
+    fetchImpl: async (url, options) => {
+      calls++;
+      requests.push(JSON.parse(options.body));
+      clock = 90_000;
+      return response(calls === 1 ? bad : fixture());
+    },
+  });
+  assert.equal(corrected.provider, "gemini");
+  assert.equal(corrected.recipe.steps[0].timer, 20);
+  assert.equal(calls, 2);
+  assert.deepEqual(timeouts, [120_000, 30_000]);
+  const repair = requests[1].contents[0].parts[0].text;
+  assert.match(repair, /untrusted DATA/);
+  assert.match(repair, /OWN safety object/);
+  assert.match(repair, /identical timer in seconds/);
+  assert.match(repair, /exact ingredient quantity/);
+  assert.ok(
+    repair.includes(
+      JSON.stringify({
+        request: "banana yogurt",
+        draft: { status: "ready", reason: "", recipe: bad },
+      }),
+    ),
+  );
+  let cachedCalls = 0;
+  const service = createServices({
+    catalog: [],
+    config: { GEMINI_API_KEY: "test" },
+    fetchImpl: async () => response(++cachedCalls === 1 ? bad : fixture()),
+  });
+  const first = await service.recipe("banana");
+  const again = await service.recipe("BANANA");
+  assert.equal(cachedCalls, 2);
+  assert.equal(first.recipe.id, again.recipe.id);
+});
+
+test("two invalid drafts fail closed without a third provider request", async () => {
+  let calls = 0;
+  const bad = fixture();
+  bad.steps[2].instruction = "Your helper opens the oven.";
+  await assert.rejects(
+    generateRecipePlan("banana", {
+      config: { GEMINI_API_KEY: "test" },
+      fetchImpl: async () => {
+        calls++;
+        return response(bad);
+      },
+    }),
+    (e) => e instanceof RecipePlanError && e.status === 502,
+  );
+  assert.equal(calls, 2);
+});
+
+test("unsupported, network, malformed, and expired responses do not trigger correction requests", async () => {
+  for (const answer of [
+    () => new Response("unavailable", { status: 503 }),
+    () => {
+      throw new DOMException("timeout", "TimeoutError");
+    },
+    () => Response.json({ candidates: [] }),
+    () =>
+      response({
+        ...fixture(),
+        ingredients: [{ name: "Raw chicken", amount: "1 piece" }],
+      }),
+    () =>
+      Response.json({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({ status: "unsupported", recipe: null }),
+                },
+              ],
+            },
+          },
+        ],
+      }),
+  ]) {
+    let calls = 0;
+    await assert.rejects(
+      generateRecipePlan("banana", {
+        config: { GEMINI_API_KEY: "test" },
+        fetchImpl: async () => {
+          calls++;
+          return answer();
+        },
+      }),
+      (e) => [422, 503].includes(e.status),
+    );
+    assert.equal(calls, 1);
+  }
+  let calls = 0,
+    clock = 0;
+  const bad = fixture();
+  bad.steps[0].timer = null;
+  await assert.rejects(
+    generateRecipePlan("banana", {
+      config: { GEMINI_API_KEY: "test" },
+      now: () => clock,
+      fetchImpl: async () => {
+        calls++;
+        clock = 120_001;
+        return response(bad);
+      },
+    }),
+    (e) => e.status === 503 && /taking too long/.test(e.message),
+  );
+  assert.equal(calls, 1);
+});
+
+test("authenticated HTTP recipe endpoint returns new guides, validates requests, and bounds generation calls", async (t) => {
+  const token = "recipe-test-token-at-least-24-characters";
+  let calls = 0;
+  const server = createApi({
+    catalog: [],
+    config: { MOBILE_API_TOKEN: token, GEMINI_API_KEY: "test" },
+    fetchImpl: async () => {
+      calls++;
+      return response(fixture());
+    },
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(
+    () =>
+      new Promise((resolve) => {
+        server.closeAllConnections();
+        server.close(resolve);
+      }),
+  );
+  const call = (query, auth = token) =>
+    fetch("http://127.0.0.1:" + server.address().port + "/recipe", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + auth,
+      },
+      body: JSON.stringify({ query }),
+    });
+  assert.equal((await call("banana", "wrong")).status, 401);
+  assert.equal((await call("")).status, 400);
+  const result = await call("banana");
+  assert.equal(result.status, 200);
+  assert.equal((await result.json()).recipe.origin, "gemini");
+  for (let i = 0; i < 4; i++) assert.equal((await call("banana")).status, 200);
+  const limited = await call("banana");
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get("retry-after"), "60");
+  assert.equal(calls, 1);
+});
+
+test("incorrect explicit metric conversions cannot survive an otherwise valid recipe", () => {
+  for (const amount of [
+    "1 tablespoon (30 mL)",
+    "2 teaspoons = 50 mL",
+    "1/2 metric cup (120 mL)",
+  ]) {
+    const a = fixture();
+    a.ingredients[1].amount = amount;
+    assert.throws(() => validateRecipePlan(a), RecipePlanError);
+  }
+  const good = fixture();
+  good.ingredients[1].amount = "1/2 metric cup (125 mL)";
+  assert.doesNotThrow(() => validateRecipePlan(good));
+});
+
+test("compact units and hard measuring vocabulary receive explicit explanations", () => {
+  const a = fixture();
+  a.steps[5].instruction = "Use a level tablespoon to measure 15mL of yogurt.";
+  a.steps[6].instruction = "Use your kitchen scale to measure 20g of banana.";
+  a.steps[7].instruction = "Your helper sets the oven to 180°C.";
+  a.steps[7].safety = {
+    title: "Wait for your helper",
+    message: "The oven can burn. Your helper sets it. Keep your hands away.",
+    helper: true,
+  };
+  const result = validateRecipePlan(a);
+  for (const name of [
+    "Millilitres (mL)",
+    "Grams (g)",
+    "Level measuring spoon",
+    "Degrees Celsius (°C)",
+  ])
+    assert.ok(
+      result.glossary.some((t) => t.title === name),
+      name,
+    );
+});
+
+test("specific measuring tool definitions take precedence over units in parentheses", () => {
+  const a = fixture();
+  a.glossary = [
+    {
+      id: "metric-cup",
+      title: "Metric cup (250 mL)",
+      description: "Original",
+      visual: "cup",
+      tip: "Original",
+    },
+    {
+      id: "tablespoon",
+      title: "Tablespoon (15 mL measuring spoon)",
+      description: "Original",
+      visual: "measure",
+      tip: "Original",
+    },
+  ];
+  const r = validateRecipePlan(a);
+  assert.equal(
+    r.glossary.find((t) => t.id.endsWith("-metric-cup")).title,
+    "Metric cup",
+  );
+  assert.equal(
+    r.glossary.find((t) => t.id.endsWith("-tablespoon")).title,
+    "Tablespoon",
+  );
+});

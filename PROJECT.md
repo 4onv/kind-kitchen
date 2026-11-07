@@ -10,10 +10,14 @@ The unrelated Core Competencies content above the cooking brief in the second im
 
 ## Architecture
 
-Native app -> authenticated Node API -> Gemini recipe matching / ElevenLabs narration.
+Native app -> authenticated Node API -> Gemini recipe generation. Narration uses the device voice.
 
-Approved local recipe instructions remain separate from generative matching. The phone remains useful without provider access. Provider keys stay server-side. The development pairing token grants access only to this local API; deploy with HTTPS and per-user authentication before public release.
+The starter recipe library works offline. Newly generated recipes require a helper review before cooking. The phone remains useful without provider access. Provider keys stay server-side. The development pairing token grants access only to this local API; deploy with HTTPS and per-user authentication before public release.
 
 ## Contribution
 
 Copilot drafted the recipe/glossary data. It was reviewed and corrected for missing actions, measurements, safety, and visual consistency. Original vector guides and backend integration were developed separately and checked with automated tests. See mobile/README.md for current limitations and phone setup.
+
+## Visual asset requirement
+
+Use real photographs and instructional media found from verifiable sources. Do not generate recipe, ingredient, tool, or cooking images with AI. Check relevance, retain the source and licence, and identify representative food photos clearly. Do not label a tool reference photo as a demonstration of an action.

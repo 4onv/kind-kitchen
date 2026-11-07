@@ -1,0 +1,189 @@
+import React, { useEffect, useState } from "react";
+import {
+  Alert,
+  Image,
+  Linking,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import type { KitchenPhoto } from "./photoCatalog";
+
+export function PhotoImage({
+  photo,
+  contain = false,
+}: {
+  photo: KitchenPhoto;
+  contain?: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [photo.id]);
+  if (failed)
+    return (
+      <View style={styles.missing}>
+        <Text style={styles.body}>
+          Photo unavailable. You can still read or listen to the instruction.
+        </Text>
+      </View>
+    );
+  return (
+    <Image
+      source={photo.source}
+      style={styles.image}
+      resizeMode={contain ? "contain" : "cover"}
+      fadeDuration={0}
+      accessibilityRole="image"
+      accessibilityLabel={photo.description}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+async function openLink(url: string) {
+  try {
+    await Linking.openURL(url);
+  } catch {
+    Alert.alert(
+      "Could not open the link",
+      "Please try again when your phone is connected to the internet.",
+    );
+  }
+}
+
+export function PhotoAttribution({ photo }: { photo: KitchenPhoto }) {
+  return (
+    <View style={styles.credit}>
+      <Text style={styles.creditText}>Photo: {photo.author}</Text>
+      <Text style={styles.creditText}>{photo.changes}</Text>
+      <Pressable
+        accessibilityRole="link"
+        onPress={() => void openLink(photo.sourceUrl)}
+        style={styles.link}
+      >
+        <Text style={styles.linkText}>Open original photo source ↗</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="link"
+        onPress={() => void openLink(photo.licenseUrl)}
+        style={styles.link}
+      >
+        <Text style={styles.linkText}>{photo.license} ↗</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+export default function PhotoViewer({
+  photo,
+  visible,
+  onClose,
+}: {
+  photo: KitchenPhoto;
+  visible: boolean;
+  onClose: () => void;
+}) {
+  const { height } = useWindowDimensions();
+  return (
+    <Modal visible={visible} animationType="none" onRequestClose={onClose}>
+      <SafeAreaView style={styles.safe} accessibilityViewIsModal>
+        <View style={styles.header}>
+          <Text accessibilityRole="header" style={styles.title}>
+            Look closer
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onClose}
+            style={styles.close}
+          >
+            <Text style={styles.closeText}>Close ×</Text>
+          </Pressable>
+        </View>
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text accessibilityRole="header" style={styles.photoTitle}>
+            {photo.title}
+          </Text>
+          <View
+            style={[
+              styles.viewerImage,
+              { height: Math.max(190, Math.min(height * 0.44, 480)) },
+            ]}
+          >
+            <PhotoImage photo={photo} contain />
+          </View>
+          <Text style={styles.body}>{photo.description}</Text>
+          <PhotoAttribution photo={photo} />
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: "#FAF8F3" },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: 20,
+    gap: 12,
+    borderBottomWidth: 1,
+    borderColor: "#E3E5DB",
+  },
+  title: { flex: 1, fontSize: 24, fontWeight: "700", color: "#293D33" },
+  close: {
+    minHeight: 48,
+    paddingHorizontal: 18,
+    justifyContent: "center",
+    borderRadius: 16,
+    backgroundColor: "#E9EFDF",
+  },
+  closeText: { color: "#365D46", fontWeight: "700", fontSize: 17 },
+  content: {
+    width: "100%",
+    maxWidth: 700,
+    alignSelf: "center",
+    padding: 24,
+    paddingBottom: 40,
+    gap: 18,
+  },
+  photoTitle: {
+    fontSize: 26,
+    lineHeight: 34,
+    fontWeight: "600",
+    color: "#293D33",
+  },
+  body: { fontSize: 19, lineHeight: 29, color: "#293D33" },
+  viewerImage: {
+    width: "100%",
+    backgroundColor: "#F0EEE6",
+    borderRadius: 18,
+    overflow: "hidden",
+  },
+  image: { width: "100%", height: "100%" },
+  missing: {
+    flex: 1,
+    padding: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#F0EEE6",
+  },
+  credit: { borderTopWidth: 1, borderColor: "#E3E5DB", paddingTop: 16, gap: 8 },
+  creditText: { fontSize: 14, lineHeight: 22, color: "#657264" },
+  link: {
+    minHeight: 46,
+    justifyContent: "center",
+    alignSelf: "flex-start",
+    paddingVertical: 10,
+  },
+  linkText: {
+    fontSize: 16,
+    lineHeight: 24,
+    color: "#365D46",
+    textDecorationLine: "underline",
+  },
+});

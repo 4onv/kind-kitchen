@@ -6,13 +6,13 @@ A native cooking companion for adults with developmental disabilities, built for
 
 ## What the phone app does
 
-- Four complete recipes with 67 small steps, ingredient checklists, meal illustrations, and visual cooking guides.
+- Four starter recipes with 67 small steps, plus Gemini recipe requests that create new guided recipes with ingredient checklists and plain-language explanations.
 - One action at a time, tappable explanations of cooking words, teaspoons, tablespoons, and cups.
 - Safety checks before risky actions; knife and hot-oven instructions require a trusted helper acknowledgement.
 - Read-aloud guidance, slower voice, larger instructions, screen-reader labels, and Reduced Motion support.
-- Saved favourites, resumable cooking progress, and foreground timers stored on the device.
-- Gemini-assisted matching within the curated recipe library, with an explicit local-search fallback.
-- ElevenLabs narration adapter with device speech fallback. ElevenLabs credentials are still needed to enable its voice.
+- Saved favourites and resumable cooking progress stored on the device, with foreground timers while cooking.
+- Ask Gemini for a recipe by name or ingredients. New recipes include timers, vocabulary help, safety gates, and a helper review before cooking; accepted results save on the phone.
+- Built-in device narration, with no ElevenLabs account or key required.
 
 ## Start developing
 
@@ -31,6 +31,8 @@ Connected features use the dependency-free [`server/`](server/README.md). Copy `
 node --env-file=server/.env server/index.mjs
 ```
 
+Recipe photos and tool references are real photographs; see [photo credits](mobile/PHOTO_CREDITS.md). AI-generated imagery is not used.
+
 Provider keys stay on the server. Never commit `.env` files or put provider keys into `EXPO_PUBLIC_*` variables. The mobile app stores its separate development pairing token in SecureStore. Production distribution needs HTTPS and per-user authentication.
 
 ## Checks
@@ -46,7 +48,7 @@ Tests cover recipe references, helper gates, measurements, API authentication, v
 
 ## Current boundaries
 
-This is a development prototype with a curated library, illustrated animations, and spoken instructions. It does not yet provide unrestricted recipe imports, real demonstration videos, speech commands, cloud accounts, or background timer notifications. App Store signing and submission have not been performed. Gemini's key/model check succeeded during development, but live generation returned service errors/timeouts; local search remains usable. ElevenLabs live playback awaits credentials.
+This is a development prototype with starter recipes, Gemini-created recipe drafts, real sourced photographs, and spoken instructions. It does not yet provide unrestricted recipe imports, real demonstration videos, speech commands, cloud accounts, or background timer notifications. App Store signing and submission have not been performed. A live Gemini request produced a validated banana-yogurt guide; other requests failed validation, timed out, or returned provider errors. Live generation is not yet consistently reliable. Starter and saved recipes remain usable. Narration uses the phone’s own voice.
 
 Recipes and accessibility need partner review and testing with intended users before independent real-world cooking. An in-app acknowledgement cannot verify that a helper is present. UI text addresses adults respectfully and supports choice and independence.
 

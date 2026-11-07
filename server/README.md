@@ -1,29 +1,44 @@
 # Kind Kitchen mobile API
 
-Dependency-free Node 22.13+ server for the native app. Only this server holds Gemini and ElevenLabs credentials. Never put provider keys in Expo public environment variables or mobile source.
+Dependency-free Node 22.13+ server for the native app. Provider credentials stay here, never in Expo public variables or mobile source. The current phone app uses device narration and does not need ElevenLabs.
 
 ## Run
 
 1. Copy `.env.example` to `.env` in this folder.
-2. Set `MOBILE_API_TOKEN` to a randomly generated value of at least 24 characters. Configure the same token in the app's connection settings, not committed source.
-3. Add provider keys locally. ElevenLabs also requires a voice ID available to your account.
-4. The app owns `catalog.json`: an array of `{id,title,description,tags:string[]}`. IDs must match the mobile app's bundled recipes.
+2. Set `MOBILE_API_TOKEN` to a random value of at least 24 characters. Enter that separate pairing token in the app's connection settings.
+3. Add `GEMINI_API_KEY` locally. Never commit it.
+4. Keep `catalog.json` IDs aligned with the bundled mobile recipes.
 5. From the repository root: `node --env-file=server/.env server/index.mjs`.
 
-The default listener is `0.0.0.0:8787`, so a phone on the same Wi-Fi can use `http://YOUR_COMPUTER_LAN_IP:8787`. Use only a trusted development network. A production app needs an HTTPS deployment, per-user authentication, managed quotas, and persistent abuse controls; the shared development token is not a production access system.
+The listener defaults to `0.0.0.0:8787`, so a phone on the same Wi-Fi can use `http://YOUR_COMPUTER_LAN_IP:8787`. Production needs HTTPS, per-user authentication, managed quotas, and persistent abuse controls; the shared development token is not production authentication.
 
 ## Contract
 
 - `GET /health`: public status `{ok:true,service:"kind-kitchen-mobile",recipes:number}`.
-- `POST /search`, JSON `{query:string}`: `{recipes:string[],provider:"gemini"|"local",message:string}`. Query is 1–180 characters. The server never generates recipe instructions. Gemini can only rank existing IDs; invalid IDs or provider failures cause a transparent local-search fallback. These results do not certify allergy suitability.
-- `POST /narrate`, JSON `{text:string,slow?:boolean}`: MP3 bytes (`audio/mpeg`). Text is 1–1,800 characters. A 503 means the mobile app should offer device narration and label it accordingly. Narration sends the supplied text to ElevenLabs. Use instructional text only.
+- `POST /recipe`, JSON `{query:string}`: `{recipe,provider:"gemini",message}`. Accepts 1–180 characters and creates a new guide beyond the built-in catalog. This is query-based Gemini generation, not a claimed web search. Failed generation is an error, never an invented fallback recipe.
+- `POST /search`, JSON `{query:string}`: legacy catalog ranking `{recipes:string[],provider:"gemini"|"local",message}`. It ranks known IDs and clearly labels local fallback.
+- `POST /narrate`: retained optional ElevenLabs adapter for compatibility. The current app does not call it. Without credentials, it returns 503 and suggests device speech.
 
-POST requests require `Authorization: Bearer <MOBILE_API_TOKEN>` and `Content-Type: application/json`. Errors are `{error:string}`. Native requests with no `Origin` are accepted; browsers require an exact origin in `ALLOWED_ORIGINS`. Provider errors and credentials are never sent to clients or printed.
+POST requests require `Authorization: Bearer <MOBILE_API_TOKEN>` and `Content-Type: application/json`. Errors are `{error:string}`. Native requests have no `Origin`; browser previews need an exact allowed origin. Raw provider errors and credentials never reach clients.
 
-Gemini calls time out after 12 seconds. ElevenLabs calls time out after 30 seconds. Narration uses Eleven Flash v2.5 with speed 0.8 for slow mode. A process-local cache holds at most 40 clips / 20 MB, with an 8 MB maximum response. Requests have a 12 KB body limit, four active-request slots, and 60 authenticated requests per IP per minute. The client must implement a longer timeout than the provider timeout and stop playback when changing steps.
+New recipe errors: 400 invalid query; 422 unsuitable preparation; 429 request limit; 502 generated content failed instruction checks; 503 missing/unavailable/timed-out Gemini. The client should use a timeout of at least 135 seconds and discard stale requests after navigation or cancellation.
+
+## Generated guides
+
+`recipe-plan.mjs` asks for 8–60 short, concrete microsteps, exact amounts, tool names, observations, separate measuring/adding/operating/waiting actions, and a recipe-specific glossary. New prompts require five separate opening handwashing screens: wet, apply soap, rub for 20 seconds, rinse, and dry. Tool washing/rinsing/drying also gets separate screens. Validation checks the complete opening sequence (and accepts older combined handwash guides with soap and a timer), all shapes, ranges, glossary references, and timers. Duration instructions need a matching countdown in seconds. Timer completion is only a reminder to check food; it does not establish doneness or temperature.
+
+Sharp tools, hot items, appliances, and related actions require a helper gate. Recognized measurement and technique terms receive curated plain-language definitions, replacing model definitions for those terms. Ingredient names add conservative common-allergen flags; users must still inspect every label. These checks cannot prove a recipe is safe or detect every ambiguous instruction. The app must require a trusted helper to review every new AI guide before cooking.
+
+This learning prototype rejects raw animal foods, deep-frying, pressure-cooking, home preserving/fermentation, flambé, and similar high-risk preparations. Fully cooked/canned animal ingredients need explicit descriptors. No medical or allergy-safety guarantees are made. IDs are derived from normalized guide content, and model-supplied source URLs are not accepted. Only actual provider citation metadata may populate `sources`.
+
+One Gemini request normally generates a guide through the stable `generateContent` endpoint and `gemini-flash-latest` by default (`GEMINI_RECIPE_MODEL` can override it). If the parsed first draft fails instruction validation, the server allows exactly one correction request with the draft quoted as untrusted data. Both attempts share a single 120-second deadline. Unsupported preparations, malformed provider JSON, and network/provider failures are not retried; a second invalid draft still fails. Low thinking effort reduces unnecessary reasoning latency, each response has a 400 KB cap, and output is structurally bounded. Successful guides are cached for an hour, up to 20 queries, to avoid unnecessary provider usage. No Google Search tool is enabled: grounding has a separate Search Suggestions display requirement that needs dedicated native UI before adoption.
+
+Requests have a 12 KB body limit, four concurrent slots, 60 authenticated requests per IP per minute, and at most 6 new-guide requests per IP per minute. Legacy catalog calls use 12 seconds. The unused ElevenLabs adapter uses 30 seconds, bounded MP3 response sizes and a bounded process-local cache.
 
 ## Verify
 
-`node --test server/api.test.mjs`
+`node --test server/api.test.mjs server/recipe-plan.test.mjs`
 
-Tests stub provider calls; real provider access must be checked after keys are configured. Documentation checked: [Gemini quickstart](https://ai.google.dev/gemini-api/docs/quickstart), [ElevenLabs speech API](https://elevenlabs.io/docs/api-reference/text-to-speech/convert), [voice speed settings](https://elevenlabs.io/docs/api-reference/voices/settings/get).
+Provider tests use controlled stubs. Physical-device narration and live Gemini availability are separate checks.
+
+Implementation references: [Gemini structured output](https://ai.google.dev/gemini-api/docs/structured-output), [Interactions API](https://ai.google.dev/api/interactions-api), [Google Search grounding](https://ai.google.dev/gemini-api/docs/google-search), [Health Canada's safe recipe style guide](https://www.canada.ca/en/health-canada/services/food-nutrition/food-safety/education/safe-recipe-style-guide.html), and [safe food handling](https://www.canada.ca/en/health-canada/services/general-food-safety-tips/safe-food-handling-home.html).

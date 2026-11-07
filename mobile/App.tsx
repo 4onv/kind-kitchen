@@ -1,10 +1,11 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
   AppState,
   Keyboard,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -17,11 +18,6 @@ import {
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import {
-  useAudioPlayer,
-  useAudioPlayerStatus,
-  setAudioModeAsync,
-} from "expo-audio";
 import * as Speech from "expo-speech";
 import { useKeepAwake } from "expo-keep-awake";
 import VisualGuide from "./src/VisualGuide";
@@ -30,11 +26,13 @@ import rawRecipes from "./src/recipes.json";
 import rawTerms from "./src/terms.json";
 import type { Recipe, Term } from "./src/types";
 import { readState, saveState, readToken, saveToken } from "./src/storage";
-import { elevenAudio, deviceSpeak, discardAudio } from "./src/voice";
+import { deviceSpeak } from "./src/voice";
+import { parseGeneratedRecipe } from "./src/generatedRecipes";
+import PhotoCreditsModal from "./src/PhotoCreditsModal";
 import { fetchWithTimeout } from "./src/network";
 
-const recipes = rawRecipes as Recipe[],
-  terms = rawTerms as Term[];
+const builtinRecipes = rawRecipes as Recipe[],
+  builtinTerms = rawTerms as Term[];
 type Tab = "discover" | "saved" | "learn" | "settings";
 type Screen = "home" | "detail" | "cook" | "done";
 const C = {
@@ -122,6 +120,26 @@ function ReadButton({
 }
 
 function Kitchen() {
+  const [customRecipes, setCustomRecipes] = useState<Recipe[]>([]);
+  const recipes = useMemo(
+    () => [...builtinRecipes, ...customRecipes],
+    [customRecipes],
+  );
+  const terms = useMemo(
+    () => [...builtinTerms, ...customRecipes.flatMap((r) => r.glossary || [])],
+    [customRecipes],
+  );
+  const learningTerms = useMemo(() => {
+    const seen = new Set<string>();
+    return terms.filter((term) => {
+      const key = term.title.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [terms]);
+  const [helperChecked, setHelperChecked] = useState(false);
+  const [showCredits, setShowCredits] = useState(false);
   const [tab, setTab] = useState<Tab>("discover"),
     [screen, setScreen] = useState<Screen>("home"),
     [selected, setSelected] = useState(recipes[0].id),
@@ -138,7 +156,6 @@ function Kitchen() {
     [base, setBase] = useState(process.env.EXPO_PUBLIC_API_URL || ""),
     [token, setToken] = useState(""),
     [savedConnection, setSavedConnection] = useState(false),
-    [voiceProvider, setVoiceProvider] = useState("Device voice"),
     [speaking, setSpeaking] = useState(false),
     [notice, setNotice] = useState(""),
     [term, setTerm] = useState<Term | null>(null),
@@ -151,16 +168,10 @@ function Kitchen() {
     [ranked, setRanked] = useState<string[] | null>(null),
     [loaded, setLoaded] = useState(false),
     [showConnection, setShowConnection] = useState(false);
-  const player = useAudioPlayer(null),
-    audioUri = useRef(""),
-    voiceEpoch = useRef(0),
-    abort = useRef<AbortController | null>(null),
-    scroll = useRef<ScrollView>(null),
-    searchEpoch = useRef(0);
-  const audioStatus = useAudioPlayerStatus(player);
-  useEffect(() => {
-    if (audioStatus.didJustFinish) setSpeaking(false);
-  }, [audioStatus.didJustFinish]);
+  const voiceEpoch = useRef(0),
+    scroll = useRef<React.ComponentRef<typeof ScrollView>>(null),
+    searchEpoch = useRef(0),
+    searchAbort = useRef<AbortController | null>(null);
   const recipe = recipes.find((r) => r.id === selected) || recipes[0],
     current = recipe.steps[step] || recipe.steps[0];
   const txt = [styles.body, large && styles.large];
@@ -168,16 +179,23 @@ function Kitchen() {
     (async () => {
       const s = await readState();
       if (s) {
+        const restored = (Array.isArray(s.customRecipes) ? s.customRecipes : [])
+          .map(parseGeneratedRecipe)
+          .filter((r: Recipe | null): r is Recipe => r !== null);
+        setCustomRecipes(restored);
+        const restoredRecipes = [...builtinRecipes, ...restored];
         setFavorites(
           Array.isArray(s.favorites)
             ? s.favorites.filter((id: string) =>
-                recipes.some((r) => r.id === id),
+                restoredRecipes.some((r) => r.id === id),
               )
             : [],
         );
         setHistory(
           Array.isArray(s.history)
-            ? s.history.filter((id: string) => recipes.some((r) => r.id === id))
+            ? s.history.filter((id: string) =>
+                restoredRecipes.some((r) => r.id === id),
+              )
             : [],
         );
         setLarge(s.large === true);
@@ -186,7 +204,7 @@ function Kitchen() {
         if (typeof s.base === "string") setBase(s.base);
         if (
           s.resume &&
-          recipes.some(
+          restoredRecipes.some(
             (r) =>
               r.id === s.resume.id &&
               Number.isInteger(s.resume.step) &&
@@ -197,14 +215,66 @@ function Kitchen() {
           setResume(s.resume);
       }
       setToken((await readToken().catch(() => null)) || "");
+      await pairFromUrl(
+        (await Linking.getInitialURL()) || "",
+        typeof s?.base === "string" ? s.base : base,
+      );
       setLoaded(true);
     })();
-    return () => stopVoice();
+    return () => {
+      stopVoice();
+      searchAbort.current?.abort();
+    };
   }, []);
   useEffect(() => {
+    const listener = Linking.addEventListener("url", (event) => {
+      void pairFromUrl(event.url, base);
+    });
+    return () => listener.remove();
+  }, [base]);
+  async function pairFromUrl(link: string, serverBase: string) {
+    try {
+      const parsed = new URL(link),
+        server = new URL(serverBase);
+      const pairing = parsed.searchParams.get("pair");
+      if (
+        !["exp:", "exps:", "kindkitchen:"].includes(parsed.protocol) ||
+        parsed.hostname !== server.hostname ||
+        !pairing ||
+        !/^[a-zA-Z0-9_-]{24,160}$/.test(pairing)
+      )
+        return;
+      await saveToken(pairing);
+      setToken(pairing);
+      setSavedConnection(true);
+      setNotice("Recipe search is connected. Type a meal to begin.");
+    } catch {
+      /* A normal app link or unavailable keychain does not prevent offline cooking. */
+    }
+  }
+  useEffect(() => {
     if (loaded)
-      void saveState({ favorites, history, large, slow, voice, base, resume });
-  }, [favorites, history, large, slow, voice, base, resume, loaded]);
+      void saveState({
+        favorites,
+        history,
+        large,
+        slow,
+        voice,
+        base,
+        resume,
+        customRecipes,
+      });
+  }, [
+    favorites,
+    history,
+    large,
+    slow,
+    voice,
+    base,
+    resume,
+    customRecipes,
+    loaded,
+  ]);
   useEffect(() => {
     setSafetyReady(false);
     setSafetyAccepted(null);
@@ -250,59 +320,31 @@ function Kitchen() {
   }, []);
   function stopVoice() {
     voiceEpoch.current++;
-    abort.current?.abort();
     void Speech.stop();
-    try {
-      player.pause();
-    } catch {}
     setSpeaking(false);
-    if (audioUri.current) {
-      discardAudio(audioUri.current);
-      audioUri.current = "";
-    }
   }
   async function narrate(text: string) {
     stopVoice();
     const epoch = voiceEpoch.current;
     setSpeaking(true);
-    try {
-      if (!base || !token) throw Error("Device voice");
-      abort.current = new AbortController();
-      await setAudioModeAsync({ playsInSilentMode: true });
-      const uri = await elevenAudio(
-        base,
-        token,
-        text,
-        slow,
-        abort.current.signal,
-      );
-      if (epoch !== voiceEpoch.current) {
-        discardAudio(uri);
-        return;
-      }
-      audioUri.current = uri;
-      player.replace(uri);
-      player.play();
-      setVoiceProvider("ElevenLabs");
-    } catch (e) {
-      if (epoch !== voiceEpoch.current) return;
-      setVoiceProvider("Device voice");
-      deviceSpeak(text, slow, () => {
-        if (epoch === voiceEpoch.current) setSpeaking(false);
-      });
-    }
+    deviceSpeak(text, slow, () => {
+      if (epoch === voiceEpoch.current) setSpeaking(false);
+    });
   }
   function navigate(t: Tab) {
+    abandonSearch();
     stopVoice();
     setTab(t);
     setScreen("home");
     setNotice("");
   }
   function open(r: Recipe) {
+    abandonSearch();
     stopVoice();
     setSelected(r.id);
     setStep(0);
     setReady([]);
+    setHelperChecked(false);
     setScreen("detail");
     setNotice("");
   }
@@ -315,50 +357,89 @@ function Kitchen() {
   }
   async function search() {
     Keyboard.dismiss();
+    const input = query.trim();
+    if (input.length < 3) {
+      setNotice("Type the meal you would like, such as tomato pasta.");
+      return;
+    }
+    if (!base || !token) {
+      setTab("settings");
+      setScreen("home");
+      setShowConnection(true);
+      setNotice(
+        "Ask your helper to connect recipe search below. Your saved recipes are still available.",
+      );
+      return;
+    }
+    searchAbort.current?.abort();
+    const request = new AbortController();
+    searchAbort.current = request;
     const epoch = ++searchEpoch.current;
     setSearching(true);
-    setNotice("");
+    setNotice(
+      "Gemini is writing small, clear steps. This may take a minute or two.",
+    );
     try {
-      if (!base || !token) throw Error();
-      const r = await fetchWithTimeout(
-        base.replace(/\/$/, "") + "/search",
+      const response = await fetchWithTimeout(
+        base.replace(/\/$/, "") + "/recipe",
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
+            Authorization: "Bearer " + token,
           },
-          body: JSON.stringify({ query }),
+          body: JSON.stringify({ query: input }),
+          signal: request.signal,
         },
-        20000,
+        135000,
       );
-      if (!r.ok) throw Error();
-      const body = await r.json();
+      const body = await response.json();
       if (epoch !== searchEpoch.current) return;
-      if (
-        !Array.isArray(body.recipes) ||
-        !body.recipes.every(
-          (id: unknown) =>
-            typeof id === "string" && recipes.some((r) => r.id === id),
-        )
-      )
-        throw Error("Invalid search response");
-      setRanked(body.recipes);
-      setNotice(
-        body.provider === "gemini"
-          ? "Gemini found these recipes in your kitchen library."
-          : "Showing matches from your kitchen library.",
-      );
-    } catch {
-      if (epoch === searchEpoch.current) {
-        setRanked(null);
-        setNotice(
-          "Searching your on-device library. Connect Gemini in Settings for smarter matches.",
+      if (response.status === 401 || response.status === 403)
+        throw Error("Ask your helper to reconnect recipe search in Settings.");
+      if (!response.ok)
+        throw Error(
+          typeof body.error === "string"
+            ? body.error
+            : "Recipe search is unavailable. Try a saved recipe for now.",
         );
-      }
+      const next = parseGeneratedRecipe(body.recipe);
+      if (!next)
+        throw Error(
+          "This recipe needs another check. Please try again or choose a saved recipe.",
+        );
+      setCustomRecipes((all) => [...all.filter((r) => r.id !== next.id), next]);
+      setRanked([next.id]);
+      setCategory("All");
+      setSelected(next.id);
+      setStep(0);
+      setReady([]);
+      setHelperChecked(false);
+      setScreen("detail");
+      setNotice(
+        "Gemini made a new recipe. Review it with your trusted helper before cooking.",
+      );
+    } catch (error) {
+      if (epoch === searchEpoch.current)
+        setNotice(
+          error instanceof TypeError
+            ? "I could not reach recipe search. Check Wi-Fi, or choose a saved recipe."
+            : error instanceof Error && error.name !== "AbortError"
+              ? error.message
+              : "Recipe search took too long. Please try again later or choose a saved recipe.",
+        );
     } finally {
       if (epoch === searchEpoch.current) setSearching(false);
     }
+  }
+  function cancelSearch() {
+    abandonSearch();
+    setNotice("Recipe search stopped.");
+  }
+  function abandonSearch() {
+    searchEpoch.current++;
+    searchAbort.current?.abort();
+    setSearching(false);
   }
   const matches = recipes
     .filter(
@@ -450,10 +531,12 @@ function Kitchen() {
                 <TextInput
                   accessibilityLabel="Search recipes or ingredients"
                   style={styles.searchInput}
-                  placeholder="Try pizza, banana, or no-cook"
+                  placeholder="What would you like to cook?"
+                  maxLength={180}
                   placeholderTextColor="#707B70"
                   value={query}
                   onChangeText={(v) => {
+                    searchAbort.current?.abort();
                     setQuery(v);
                     setRanked(null);
                     searchEpoch.current++;
@@ -464,7 +547,7 @@ function Kitchen() {
                 />
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Search"
+                  accessibilityLabel="Find a recipe with Gemini"
                   onPress={search}
                   style={styles.searchGo}
                 >
@@ -475,6 +558,18 @@ function Kitchen() {
                   )}
                 </Pressable>
               </View>
+              <Text style={styles.small}>
+                Type a meal, then tap the arrow. Gemini will write small cooking
+                steps.
+              </Text>
+              {searching && (
+                <Button
+                  large={large}
+                  label="Cancel recipe search"
+                  secondary
+                  onPress={cancelSearch}
+                />
+              )}
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -504,6 +599,7 @@ function Kitchen() {
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => {
+                    abandonSearch();
                     setSelected(resume.id);
                     setStep(resume.step);
                     setScreen("cook");
@@ -534,7 +630,6 @@ function Kitchen() {
                         {r.category.toUpperCase()}
                       </Text>
                     </View>
-                    <Text style={styles.artScript}>a little homemade</Text>
                   </View>
                   <View style={styles.cardBody}>
                     <View style={styles.row}>
@@ -562,7 +657,7 @@ function Kitchen() {
                   <Text style={styles.body}>
                     {tab === "saved"
                       ? "Open a recipe and tap Save."
-                      : "Try an ingredient or choose All. This first library has four complete recipes."}
+                      : "Tap the search arrow to ask Gemini for a new recipe, or choose a saved recipe."}
                   </Text>
                   <Button
                     large={large}
@@ -601,7 +696,6 @@ function Kitchen() {
                 style={[styles.detailArt, { backgroundColor: recipe.color }]}
               >
                 <MealArt recipeId={recipe.id} size={275} />
-                <Text style={styles.artScript}>made by you</Text>
               </View>
               <View style={[styles.row, { marginTop: 22 }]}>
                 <Text style={[styles.title, { flex: 1, fontSize: 32 }]}>
@@ -677,9 +771,42 @@ function Kitchen() {
               ))}
               <Text style={styles.sectionTitle}>You will also need</Text>
               <Text style={txt}>{recipe.tools.join(" • ")}</Text>
+              {recipe.origin === "gemini" && (
+                <View style={styles.safetyNote}>
+                  <Text accessibilityRole="header" style={styles.safetyTitle}>
+                    Check this new recipe together
+                  </Text>
+                  <Text style={txt}>
+                    Gemini wrote these steps. Ask your trusted helper to check
+                    the amounts, allergy labels, tools, times, and safety
+                    instructions with you.
+                  </Text>
+                  <ReadButton
+                    speaking={speaking}
+                    onRead={narrate}
+                    onStop={stopVoice}
+                    text="Gemini wrote this recipe. Ask your trusted helper to check the ingredients, amounts, times, tools, and safety steps before cooking."
+                  />
+                  <Pressable
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: helperChecked }}
+                    aria-checked={helperChecked}
+                    onPress={() => setHelperChecked(!helperChecked)}
+                    style={styles.ingredient}
+                  >
+                    <Text style={styles.check}>
+                      {helperChecked ? "✓" : "○"}
+                    </Text>
+                    <Text style={[styles.body, { flex: 1 }]}>
+                      My helper and I have checked this recipe.
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
               <Button
                 large={large}
                 label="I’m ready. Let’s cook →"
+                disabled={recipe.origin === "gemini" && !helperChecked}
                 onPress={() => {
                   setStep(0);
                   setScreen("cook");
@@ -784,7 +911,12 @@ function Kitchen() {
                     {current.title}
                   </Text>
                   <View style={styles.guide}>
-                    <VisualGuide kind={current.visual} animate={lesson} />
+                    <VisualGuide
+                      kind={current.visual}
+                      recipeId={recipe.id}
+                      expanded={lesson}
+                      onClose={() => setLesson(false)}
+                    />
                   </View>
                   <Text style={[styles.instruction, large && { fontSize: 31 }]}>
                     {current.instruction}
@@ -800,12 +932,10 @@ function Kitchen() {
                     onPress={() => setLesson(!lesson)}
                     style={styles.watch}
                   >
-                    <Text style={styles.readText}>
-                      {lesson ? "Ⅱ Pause visual guide" : "▷ Show me how"}
-                    </Text>
+                    <Text style={styles.readText}>{"Enlarge photo"}</Text>
                   </Pressable>
                   <Text style={styles.caption}>
-                    Simple illustration · not a substitute for hands-on help.
+                    Real photo reference. Ask your helper to show the action.
                   </Text>
                   {current.terms.length > 0 && (
                     <View style={styles.wordRow}>
@@ -865,6 +995,9 @@ function Kitchen() {
                           <Text style={{ fontSize: 25 }}>↺</Text>
                         </Pressable>
                       </View>
+                      <Text style={styles.caption}>
+                        Keep the app open. Voice mode reads the timer alert.
+                      </Text>
                     </View>
                   )}
                   <Button
@@ -944,7 +1077,7 @@ function Kitchen() {
               <Text style={styles.subtitle}>
                 Tap a picture. Hear an explanation. Try it together.
               </Text>
-              {terms.map((t) => (
+              {learningTerms.map((t) => (
                 <Pressable
                   key={t.id}
                   accessibilityRole="button"
@@ -1010,18 +1143,23 @@ function Kitchen() {
                 text="Welcome to your kitchen. We will take this one step at a time."
               />
               <Text style={styles.caption}>
-                Current narration: {voiceProvider}. Device voice is available
-                without a connection. On iPhone, turn off Silent Mode for device
-                narration.
+                Your phone reads the steps aloud. No account is needed. On
+                iPhone, turn off Silent Mode to hear it.
               </Text>
               <View style={styles.note}>
                 <Text style={styles.cardTitle}>Your privacy matters.</Text>
                 <Text style={styles.body}>
-                  Favourites and progress stay on this device. Connected search
-                  sends your search words to the server. ElevenLabs receives
-                  only the instruction being read.
+                  Recipes, favourites, and progress stay on this device.
+                  Connected recipe search sends your request to Gemini through
+                  the private server. Narration uses your phone’s voice.
                 </Text>
               </View>
+              <Button
+                large={large}
+                label="Photo credits"
+                secondary
+                onPress={() => setShowCredits(true)}
+              />
               <Button
                 large={large}
                 label={
@@ -1138,6 +1276,10 @@ function Kitchen() {
             </View>
           </SafeAreaView>
         )}
+        <PhotoCreditsModal
+          visible={showCredits}
+          onClose={() => setShowCredits(false)}
+        />
         <Modal
           visible={!!term}
           animationType="slide"
@@ -1167,7 +1309,7 @@ function Kitchen() {
                       {term.title}
                     </Text>
                     <View style={styles.guide}>
-                      <VisualGuide kind={term.visual} animate size={260} />
+                      <VisualGuide kind={term.visual} size={260} />
                     </View>
                     <Text style={[styles.instruction, large && styles.large]}>
                       {term.description}

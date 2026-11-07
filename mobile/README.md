@@ -4,7 +4,7 @@ Native React Native + Expo app for iPhone, iPad and Android. The earlier web pro
 
 ## Run on an iPhone today
 
-1. Install the compatible Expo Go app on your phone. This project targets Expo SDK 57.
+1. Install the compatible Expo Go app on your phone. This project targets Expo SDK 58.
 2. Connect the phone and computer to the same Wi-Fi.
 3. In `mobile`, run `npm ci` then `npm start`.
 4. Scan the terminal QR code with the iPhone Camera. Open it in Expo Go. If Expo asks for an account, sign in to the same Expo account in the CLI and phone app.
@@ -12,28 +12,30 @@ Native React Native + Expo app for iPhone, iPad and Android. The earlier web pro
 
 The recipe library, guides, favourites, saved progress, and device voice work without the API server. Device speech on iPhone may require Silent Mode to be off.
 
-## Gemini and ElevenLabs
+## Gemini and device narration
 
-See `../server/README.md`. Keep both provider keys in `server/.env`, never in the app bundle. Set `EXPO_PUBLIC_API_URL` to the computer's LAN address; this URL is public configuration, not a secret. Enter the server's separate pairing token in Settings > Connection settings. The token is stored in iOS Keychain/Android Keystore through SecureStore. The browser compatibility preview stores its token only in memory.
+See `../server/README.md`. Keep the Gemini API key in `server/.env`, never in the app bundle. Set `EXPO_PUBLIC_API_URL` to the computer's LAN address. Pair using the private development QR code or enter the separate pairing token in Settings > Connection settings. SecureStore keeps the token on the phone; it is never committed.
 
-Search uses Gemini to match the curated library; it does not generate unreviewed food preparation instructions or claim to search the entire web. When Gemini is unavailable, local search is explicitly identified. Narration tries ElevenLabs if paired and falls back to device speech. Voice mode means spoken guidance, not speech-command recognition.
+Typing filters your saved library. Press the search arrow to ask Gemini for a new recipe with clear microsteps, timers, hazard checks, and vocabulary explanations. This generates a recipe from the request; it is not advertised as a search of third-party recipe websites. New AI recipes require a helper review before starting, and the server rejects malformed instructions or unsupported high-risk preparations. A provider failure is shown honestly; starter and saved recipes remain available.
+
+Narration uses expo-speech and the phone's built-in voice. ElevenLabs is not required and the phone makes no narration API calls. Voice mode reads steps aloud; it does not recognize spoken commands.
 
 ## Features and limits
 
-- Four complete recipes, detailed microsteps, ingredient checklists, saved meals, and resumable progress.
+- Four starter recipes and generated recipes saved on-device, detailed microsteps, ingredient checklists, saved meals, and resumable progress.
 - Mandatory acknowledgement before risky instructions, with a trusted helper for knives and heat. This acknowledgement cannot verify that a helper is physically present.
-- Original vector diagrams, animated visual aids, and metric measurement explanations. Animations are illustrations, not real instructional videos. Reduced Motion is respected.
+- Real bundled photographs with visible source credits and an enlarged photo view. Tool-reference images and representative food examples are labelled clearly; they are not step-demonstration videos. See PHOTO_CREDITS.md.
 - Larger instructions, slower voice, replay/stop, screen-reader labels, large touch targets, foreground countdowns, and cooking screen-awake support.
-- Timers use elapsed wall time and resume correctly after foregrounding. They do not send background notifications. Food readiness must be checked by a helper.
+- Timers use elapsed wall time and update after foregrounding while the app remains running. They do not send background notifications or restore after the app is closed. Food readiness must be checked by a helper.
 - Local device storage; no caregiver accounts, cloud sync, unrestricted recipe imports, or production onboarding yet.
 
-Partner review and usability testing with adults who have varied support needs are required before independent real-world use. Recipe images/diagrams do not establish allergy safety or safe temperatures.
+Partner review and usability testing with adults who have varied support needs are required before independent real-world use. Recipe photos do not establish allergy safety or safe temperatures.
 
 ## Verify
 
     npx tsc --noEmit
     npx expo export --platform ios --platform android
-    node --test tests/catalog.test.mjs ../server/api.test.mjs
+    node --test tests/catalog.test.mjs ../server/*.test.mjs
 
 ## Standalone Apple distribution
 
