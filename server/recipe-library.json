@@ -1,0 +1,1111 @@
+[
+  {
+    "aliases": [
+      "kung pao chicken"
+    ],
+    "provenance": {
+      "draftProvider": "Gemini",
+      "draftModel": "gemini-3.5-flash-lite",
+      "draftSha256": "2767f254598289a4291f0dea03749d4744593ffd16af3f2c8e871c9da08245ee",
+      "edited": true,
+      "changes": [
+        "Split combined measuring and adding into separate actions.",
+        "Name the helper explicitly for hazardous actions.",
+        "Add missing tools and preparation actions, including can opening/draining for tacos.",
+        "Place the thermometer check after heating and add a separate cool-enough check before serving.",
+        "Clarify immediate storage and separate cleanup actions."
+      ]
+    },
+    "recipe": {
+      "title": "Kung Pao Chicken with fully cooked chicken",
+      "description": "An easy Kung Pao-style adaptation using packaged fully cooked, ready-to-eat chicken and prepared sauce. This Gemini draft has been edited into smaller steps. Check every package label with your helper; peanuts, soy and wheat may be present.",
+      "minutes": 25,
+      "servings": 2,
+      "category": "Warm meals",
+      "tags": [
+        "Chicken",
+        "Stir-fry",
+        "Quick"
+      ],
+      "allergens": [
+        "Peanuts",
+        "Soy",
+        "Wheat"
+      ],
+      "ingredients": [
+        {
+          "name": "fully cooked, ready-to-eat chicken pieces",
+          "amount": "2 metric cups (500 mL)"
+        },
+        {
+          "name": "prepared Kung Pao sauce",
+          "amount": "1/2 metric cup (125 mL)"
+        },
+        {
+          "name": "roasted peanuts",
+          "amount": "1/4 metric cup (62.5 mL)"
+        },
+        {
+          "name": "vegetable oil",
+          "amount": "1 tablespoon (15 mL)"
+        },
+        {
+          "name": "water",
+          "amount": "2 tablespoons (30 mL)"
+        }
+      ],
+      "tools": [
+        "Sink and hand soap",
+        "Separate clean hand and dish towels",
+        "Metric measuring cups: 250 mL, 125 mL and 1/4 metric cup",
+        "15 mL tablespoon measure",
+        "Skillet",
+        "Stove",
+        "Digital food thermometer",
+        "Spatula and serving spoon",
+        "Two small ingredient bowls",
+        "Two serving bowls",
+        "Forks",
+        "Shallow food container with lid",
+        "Dish soap",
+        "Dry oven mitt",
+        "Clean damp counter cloth"
+      ],
+      "glossary": [
+        {
+          "id": "term-1",
+          "title": "Metric cup",
+          "description": "A tool holding 250 mL of food.",
+          "visual": "cup",
+          "tip": "Level the top flat."
+        },
+        {
+          "id": "term-2",
+          "title": "Tablespoon",
+          "description": "A spoon holding 15 mL.",
+          "visual": "measure",
+          "tip": "Fill to the brim."
+        },
+        {
+          "id": "term-3",
+          "title": "Digital food thermometer",
+          "description": "A tool to check internal food temperature.",
+          "visual": "heat",
+          "tip": "Insert into the thickest part."
+        }
+      ],
+      "steps": [
+        {
+          "title": "Wet hands",
+          "instruction": "Wet your hands with warm running water at the sink.",
+          "visual": "wash",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Apply soap",
+          "instruction": "Apply soap to your hands.",
+          "visual": "wash",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Rub hands",
+          "instruction": "Rub your soapy hands together for 20 seconds.",
+          "visual": "wash",
+          "terms": [],
+          "timer": 20,
+          "safety": null
+        },
+        {
+          "title": "Rinse hands",
+          "instruction": "Rinse your hands with running water.",
+          "visual": "wash",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Dry hands",
+          "instruction": "Dry your hands with a clean towel.",
+          "visual": "wash",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Check ingredient labels",
+          "instruction": "Ask your helper to check every ingredient label against your support plan, including peanut, soy and wheat warnings.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Check the chicken package",
+          "instruction": "Ask your helper to confirm the chicken package says fully cooked and ready-to-eat.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Gather the tools",
+          "instruction": "Put the measuring tools, two small bowls, two serving bowls, thermometer, spatula and serving spoon on the counter.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Place the cold pan",
+          "instruction": "Your helper puts the empty cold skillet on a clear part of the counter.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The pan can be heavy. Your helper places it safely.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Measure the oil",
+          "instruction": "Fill the 1 tablespoon (15 mL) measure with vegetable oil.",
+          "visual": "measure",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Add the oil",
+          "instruction": "Pour the measured oil into the cold skillet.",
+          "visual": "measure",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Open the chicken package",
+          "instruction": "Your helper opens the fully cooked chicken package.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "Package edges or opening tools can cut. Keep your hands away while your helper opens the package.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Measure the first cup of chicken",
+          "instruction": "Fill the 250 mL metric cup with fully cooked chicken pieces.",
+          "visual": "cup",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Add the first cup of chicken",
+          "instruction": "Tip the measured chicken into the cold skillet.",
+          "visual": "cup",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Measure the second cup of chicken",
+          "instruction": "Fill the 250 mL metric cup with fully cooked chicken pieces again.",
+          "visual": "cup",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Add the second cup of chicken",
+          "instruction": "Tip this second cup of chicken into the cold skillet. There are now 2 metric cups (500 mL) in the pan.",
+          "visual": "cup",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Close the chicken package",
+          "instruction": "Close the package holding any unused chicken.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Refrigerate unused chicken",
+          "instruction": "Put the package of unused chicken in the refrigerator now.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Measure the first spoon of water",
+          "instruction": "Fill the 1 tablespoon (15 mL) measure with water.",
+          "visual": "measure",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Add the first spoon of water",
+          "instruction": "Pour the measured water into the cold skillet.",
+          "visual": "measure",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Measure the second spoon of water",
+          "instruction": "Fill the 1 tablespoon (15 mL) measure with water again.",
+          "visual": "measure",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Add the second spoon of water",
+          "instruction": "Pour this water into the cold skillet. There are now 2 tablespoons (30 mL) of water in the pan.",
+          "visual": "measure",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Measure the sauce",
+          "instruction": "Measure 1/2 metric cup (125 mL) of prepared Kung Pao sauce.",
+          "visual": "cup",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Put the sauce in a small bowl",
+          "instruction": "Pour the measured sauce into the first small ingredient bowl.",
+          "visual": "cup",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Close the sauce container",
+          "instruction": "Close the container of unused sauce.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Put unused sauce away",
+          "instruction": "Put the container of unused sauce in the refrigerator now.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Measure the peanuts",
+          "instruction": "Measure 1/4 metric cup (62.5 mL) of roasted peanuts.",
+          "visual": "cup",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Put peanuts in a small bowl",
+          "instruction": "Tip the measured peanuts into the second small ingredient bowl.",
+          "visual": "cup",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Place the pan on the stove",
+          "instruction": "Your helper puts the prepared skillet on the stove burner.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "Keep away from the stove while your helper places the pan.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Turn on the stove",
+          "instruction": "Your helper turns the stove burner on to medium heat.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The burner becomes hot. Stay back while your helper operates the controls.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Heating timer",
+          "instruction": "Wait at the table for 5 minutes while your helper watches the chicken heating.",
+          "visual": "heat",
+          "terms": [],
+          "timer": 300,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The skillet is hot. Your helper monitors it and follows the package heating directions. The timer only reminds your helper to check.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Add the sauce",
+          "instruction": "Your helper pours the measured sauce from its small bowl into the hot skillet.",
+          "visual": "measure",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "Adding sauce can release hot steam. Stay at the table while your helper pours.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Add the peanuts",
+          "instruction": "Your helper tips the measured peanuts from their small bowl into the hot skillet.",
+          "visual": "measure",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The pan and food can burn. Stay at the table while your helper does this action.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Stirring timer",
+          "instruction": "Wait at the table for 2 minutes while your helper stirs the food in the hot skillet with the spatula.",
+          "visual": "mix",
+          "terms": [],
+          "timer": 120,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The pan and food can burn. Stay at the table while your helper does this action.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Helper checks the food temperature",
+          "instruction": "Your helper uses the digital food thermometer to check the middle of the food reaches at least 74°C (165°F).",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "Hot food can burn. Your helper measures its temperature. If it is below 74°C, return to the heating timer with your helper, then check again. Do not serve it yet.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Turn the stove off",
+          "instruction": "Your helper turns the stove burner OFF completely.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The burner stays hot after it is off. Your helper operates the controls.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Cooling timer",
+          "instruction": "Wait at the table for 3 minutes while the food cools in the pan on the turned-off stove.",
+          "visual": "heat",
+          "terms": [],
+          "timer": 180,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The pan and food remain hot. Do not touch them. Your helper stays nearby.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Helper checks it is cool enough",
+          "instruction": "Your helper checks that the food is cool enough to eat before serving.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The timer does not prove food has cooled. Keep clear until your helper confirms the food is cool enough to eat.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Protect the pan-holding hand",
+          "instruction": "Your helper puts a dry oven mitt on the hand that will hold the pan.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The pan and food can burn. Stay at the table while your helper does this action.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Serve the food",
+          "instruction": "Your helper uses the serving spoon to divide the food between the two serving bowls.",
+          "visual": "serve",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The pan and food can burn. Stay at the table while your helper does this action.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Enjoy your meal",
+          "instruction": "Use your fork to eat the food your helper has checked.",
+          "visual": "serve",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Put uneaten food in a container",
+          "instruction": "If food is left, your helper puts it into a shallow food container.",
+          "visual": "serve",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "Food and cookware may still be warm. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Close the food container",
+          "instruction": "If there is a food container, put its lid on.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Put the food in the refrigerator",
+          "instruction": "If there is a food container, put it in the refrigerator now.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Helper washes the used tools",
+          "instruction": "Your helper washes the used pan and tools with dish soap.",
+          "visual": "wash",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The pan may still be hot. Your helper handles it and the washing water.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Helper rinses the tools",
+          "instruction": "Your helper rinses the washed pan and tools with clean water.",
+          "visual": "rinse",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "Wet tools can slip. Your helper holds them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Helper dries the tools",
+          "instruction": "Your helper dries the pan and tools with a clean dish towel.",
+          "visual": "wash",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "Your helper handles the pan and tools.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Wipe the preparation counter",
+          "instruction": "Wipe the preparation counter with a clean damp cloth.",
+          "visual": "wash",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        }
+      ]
+    }
+  },
+  {
+    "aliases": [
+      "taco",
+      "tacos"
+    ],
+    "provenance": {
+      "draftProvider": "Gemini",
+      "draftModel": "gemini-3.5-flash-lite",
+      "draftSha256": "83945b857d65dd9cd9c3295152d672d1e659fbc4ab1d54918d685dbe2f32826b",
+      "edited": true,
+      "changes": [
+        "Split combined measuring and adding into separate actions.",
+        "Name the helper explicitly for hazardous actions.",
+        "Add missing tools and preparation actions, including can opening/draining for tacos.",
+        "Place the thermometer check after heating and add a separate cool-enough check before serving.",
+        "Clarify immediate storage and separate cleanup actions."
+      ]
+    },
+    "recipe": {
+      "title": "Canned-bean tacos with fully cooked beef",
+      "description": "A taco adaptation using canned black beans and packaged fully cooked, ready-to-eat beef strips. This Gemini draft has been edited into smaller steps. Check every food label with your helper, including milk and wheat warnings.",
+      "minutes": 25,
+      "servings": 2,
+      "category": "Warm meals",
+      "tags": [
+        "Mexican",
+        "Tacos",
+        "Easy"
+      ],
+      "allergens": [
+        "Wheat"
+      ],
+      "ingredients": [
+        {
+          "name": "fully cooked, ready-to-eat beef strips",
+          "amount": "1 metric cup (250 mL)"
+        },
+        {
+          "name": "canned black beans, drained and rinsed",
+          "amount": "1 metric cup (250 mL)"
+        },
+        {
+          "name": "ready-to-eat taco shells",
+          "amount": "4 pieces"
+        },
+        {
+          "name": "shredded cheddar cheese",
+          "amount": "0.5 metric cup (125 mL)"
+        },
+        {
+          "name": "vegetable oil",
+          "amount": "1 tablespoon (15 mL)"
+        }
+      ],
+      "tools": [
+        "Sink and hand soap",
+        "Separate clean hand and dish towels",
+        "Skillet and stove",
+        "Spatula and serving spoon",
+        "Digital food thermometer",
+        "Metric measuring cups: 250 mL and 125 mL",
+        "15 mL tablespoon measure",
+        "Can opener",
+        "Colander",
+        "Three ingredient bowls",
+        "Serving plate",
+        "Shallow food container with lid",
+        "Dish soap",
+        "Dry oven mitt",
+        "Clean damp counter cloth"
+      ],
+      "glossary": [
+        {
+          "id": "term-1",
+          "title": "Metric cup",
+          "description": "A tool used for measuring ingredients, equal to 250 mL.",
+          "visual": "cup",
+          "tip": "Level the top flat for an exact amount."
+        },
+        {
+          "id": "term-2",
+          "title": "Tablespoon",
+          "description": "A spoon used for measuring liquids or solids, equal to 15 mL.",
+          "visual": "measure",
+          "tip": "Fill the spoon to the top brim."
+        },
+        {
+          "id": "term-3",
+          "title": "Digital food thermometer",
+          "description": "A tool with a metal probe to check the internal temperature of warm food.",
+          "visual": "heat",
+          "tip": "Insert into the thickest part without touching bone or pan."
+        }
+      ],
+      "steps": [
+        {
+          "title": "Wet hands",
+          "instruction": "Wet your hands with warm running water at the sink.",
+          "visual": "wash",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Apply soap",
+          "instruction": "Apply soap to your hands.",
+          "visual": "wash",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Rub hands",
+          "instruction": "Rub your soapy hands together for 20 seconds.",
+          "visual": "wash",
+          "terms": [],
+          "timer": 20,
+          "safety": null
+        },
+        {
+          "title": "Rinse hands",
+          "instruction": "Rinse your hands under running water to remove all soap.",
+          "visual": "wash",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Dry hands",
+          "instruction": "Dry your hands thoroughly with a clean towel.",
+          "visual": "wash",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Check ingredient labels",
+          "instruction": "Ask your helper to check every ingredient label against your support plan, including milk and wheat warnings.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Check the beef package",
+          "instruction": "Ask your helper to confirm the beef package says fully cooked and ready-to-eat.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Check the taco shells",
+          "instruction": "Ask your helper to confirm the taco shells are labelled ready-to-eat.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Gather the tools",
+          "instruction": "Put the measuring tools, three ingredient bowls, colander, serving plate, thermometer, spatula and serving spoon on the counter.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Open the beans",
+          "instruction": "Your helper opens the can of black beans with the can opener.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The opener and can edges are sharp. Keep your hands away.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Drain the beans",
+          "instruction": "Your helper tips the beans into the colander over the sink.",
+          "visual": "rinse",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The can edges are sharp. Your helper handles the opened can.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Put the empty can aside",
+          "instruction": "Your helper puts the empty can and its lid in the recycling container.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The can and lid have sharp edges. Do not touch them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Rinse the beans",
+          "instruction": "Let clean running water flow over the beans in the colander.",
+          "visual": "rinse",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Measure the beans",
+          "instruction": "Fill the 250 mL metric cup with drained beans.",
+          "visual": "cup",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Put beans in a bowl",
+          "instruction": "Tip the measured beans into the first ingredient bowl.",
+          "visual": "cup",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Open the beef package",
+          "instruction": "Your helper opens the fully cooked beef package.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "Package edges or opening tools can cut. Keep your hands away while your helper opens the package.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Measure the beef",
+          "instruction": "Fill the 250 mL metric cup with fully cooked, ready-to-eat beef strips.",
+          "visual": "cup",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Put beef in a bowl",
+          "instruction": "Tip the measured beef into the second ingredient bowl.",
+          "visual": "cup",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Close the beef package",
+          "instruction": "Close the package of unused beef.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Put unused beef away",
+          "instruction": "Put the package of unused beef in the refrigerator now.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Measure the cheese",
+          "instruction": "Measure 1/2 metric cup (125 mL) of shredded cheddar cheese.",
+          "visual": "cup",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Put cheese in a bowl",
+          "instruction": "Tip the measured cheese into the third ingredient bowl.",
+          "visual": "cup",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Close the cheese package",
+          "instruction": "Close the package of unused cheese.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Put unused cheese away",
+          "instruction": "Put the package of unused cheese in the refrigerator now.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Place the cold pan",
+          "instruction": "Your helper puts the empty cold skillet on a clear part of the counter.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The pan can be heavy. Your helper places it safely.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Measure the oil",
+          "instruction": "Fill the 1 tablespoon (15 mL) measure with vegetable oil.",
+          "visual": "measure",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Add the oil",
+          "instruction": "Pour the measured oil into the cold skillet.",
+          "visual": "measure",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Add the beef",
+          "instruction": "Tip the measured beef from its bowl into the cold skillet.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Add the beans",
+          "instruction": "Tip the measured beans from their bowl into the cold skillet.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Place the pan on the stove",
+          "instruction": "Your helper puts the prepared skillet on the stove burner.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "Keep away from the stove while your helper places the pan.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Turn on the stove",
+          "instruction": "Your helper turns the stove burner on to medium heat.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The burner becomes hot. Your helper operates its controls.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Heating timer",
+          "instruction": "Wait at the table for 5 minutes while your helper heats and stirs the beef and beans.",
+          "visual": "heat",
+          "terms": [],
+          "timer": 300,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The skillet and food are hot. Your helper monitors them and follows the package heating directions.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Helper checks the food temperature",
+          "instruction": "Your helper uses the digital food thermometer to check the middle of the food reaches at least 74°C (165°F).",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "Hot food can burn. Your helper measures its temperature. If it is below 74°C, return to the heating timer with your helper, then check again. Do not serve it yet.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Turn the stove off",
+          "instruction": "Your helper turns the stove burner OFF completely.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The burner stays hot after it is off. Your helper operates the controls.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Cooling timer",
+          "instruction": "Wait at the table for 3 minutes while the filling cools in the pan on the turned-off stove.",
+          "visual": "heat",
+          "terms": [],
+          "timer": 180,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The pan and filling remain hot. Do not touch them. Your helper stays nearby.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Helper checks it is cool enough",
+          "instruction": "Your helper checks that the food is cool enough to eat before serving.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The timer does not prove food has cooled. Keep clear until your helper confirms the food is cool enough to eat.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Set out the taco shells",
+          "instruction": "Place the 4 ready-to-eat taco shells on the serving plate.",
+          "visual": "serve",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Protect the pan-holding hand",
+          "instruction": "Your helper puts a dry oven mitt on the hand that will hold the pan.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The pan and food can burn. Stay at the table while your helper does this action.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Fill the taco shells",
+          "instruction": "Your helper uses the serving spoon to divide the beef and beans between the 4 taco shells.",
+          "visual": "serve",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The pan and food can burn. Stay at the table while your helper does this action.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Add the cheese",
+          "instruction": "Sprinkle the measured cheese from its bowl over the 4 tacos.",
+          "visual": "serve",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Enjoy your tacos",
+          "instruction": "Eat the tacos your helper has checked.",
+          "visual": "serve",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Put uneaten food in a container",
+          "instruction": "If food is left, your helper puts it into a shallow food container.",
+          "visual": "serve",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "Food and cookware may still be warm. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Close the food container",
+          "instruction": "If there is a food container, put its lid on.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Put the food in the refrigerator",
+          "instruction": "If there is a food container, put it in the refrigerator now.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Helper washes the used tools",
+          "instruction": "Your helper washes the used pan and tools with dish soap.",
+          "visual": "wash",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The pan may still be hot. Your helper handles it and the washing water.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Helper rinses the tools",
+          "instruction": "Your helper rinses the washed pan and tools with clean water.",
+          "visual": "rinse",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "Wet tools can slip. Your helper holds them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Helper dries the tools",
+          "instruction": "Your helper dries the pan and tools with a clean dish towel.",
+          "visual": "wash",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "Your helper handles the pan and tools.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Wipe the preparation counter",
+          "instruction": "Wipe the preparation counter with a clean damp cloth.",
+          "visual": "wash",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        }
+      ]
+    }
+  }
+]

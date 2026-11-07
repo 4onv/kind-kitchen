@@ -14,6 +14,7 @@ A native cooking companion for adults with developmental disabilities, built for
 - Read-aloud guidance, slower voice, larger instructions, screen-reader labels, and Reduced Motion support.
 - A browsable recipe library, allergy labels, ingredient and equipment checklists, saved favourites, resumable progress, and foreground timers with an offline completion chime.
 - Ask Gemini for a recipe by name or ingredients. New recipes include timers, vocabulary help, safety gates, and a helper review before cooking; accepted results save on the phone.
+- Exact searches for Kung Pao Chicken and Taco/Tacos reuse Gemini-drafted guides with edited instructions. They open without another provider call; modified requests still use Gemini.
 - ElevenLabs natural narration through the hosted API, with built-in device voice as an automatic fallback and an offline option.
 
 ## Start developing

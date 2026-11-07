@@ -583,7 +583,7 @@ function Kitchen() {
       setConnectionStatus("ready");
       setScreen("detail");
       setNotice(
-        "Gemini made a new recipe. Review it with your trusted helper before cooking.",
+        "Your cooking guide is ready. Review it with your trusted helper before cooking.",
       );
     } catch (error) {
       if (epoch === searchEpoch.current) {

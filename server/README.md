@@ -29,6 +29,8 @@ New recipe errors: 400 invalid query; 422 unsuitable preparation; 429 request li
 
 ## Generated guides
 
+`services.recipe` first checks the bundled reusable guide library for the complete queries `Kung Pao Chicken`, `Taco`, or `Tacos`, ignoring case and repeated/outer whitespace only. These are captured Gemini drafts edited for clearer actions, explicit helper roles, complete tools, and temperature/cooling checks. Their original draft hashes and edit provenance are recorded in `recipe-library.json`. Each edited record is normalized and validated on load. Responses are cloned, include `cached:true`, and say that a previously generated guide is ready; they do not claim fresh generation or make a provider call. Requests with changes such as “without peanuts”, a different protein, or a serving count do not match these aliases and continue through normal generation. Authentication and quota checks still apply before this service runs. Helper review remains required.
+
 `recipe-plan.mjs` asks for 8–60 short, concrete microsteps, exact amounts, tool names, observations, separate measuring/adding/operating/waiting actions, and a recipe-specific glossary. New prompts require five separate opening handwashing screens: wet, apply soap, rub for 20 seconds, rinse, and dry. Tool washing/rinsing/drying also gets separate screens. Validation checks the complete opening sequence (and accepts older combined handwash guides with soap and a timer), all shapes, ranges, glossary references, and timers. Duration instructions need a matching countdown in seconds. Timer completion is only a reminder to check food; it does not establish doneness or temperature.
 
 Before strict validation, an explicit metric-cup quantity's redundant parenthetical mL label is calculated using the guide's 250 mL metric cup, consistently in ingredients and instructions. For example, `1/4 metric cup (60 mL)` becomes `1/4 metric cup (62.5 mL)`. The primary cup amount is unchanged; US/unspecified cups, standalone mL quantities, ingredients, temperatures and timers are never reinterpreted by this normalization. Other conversion errors receive a specific correction hint.
@@ -45,7 +47,7 @@ Requests have a 12 KB body limit, four concurrent slots, 60 authenticated reques
 
 ## Verify
 
-`node --test server/api.test.mjs server/recipe-plan.test.mjs`
+`node --test server/*.test.mjs`
 
 Provider tests use controlled stubs. Physical-device narration and live Gemini availability are separate checks.
 

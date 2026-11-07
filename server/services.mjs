@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { generateRecipePlan, RecipePlanError } from './recipe-plan.mjs';
+import { getReusableRecipe } from './recipe-library.mjs';
 
 const MAX_AUDIO = 8 * 1024 * 1024;
 
@@ -86,6 +87,8 @@ export function createServices({ catalog, config, fetchImpl = fetch }) {
       }
     },
     async recipe(query) {
+      const reusable = getReusableRecipe(query);
+      if (reusable) return reusable;
       const key = query.trim().toLowerCase();
       const existing = recipeCache.get(key);
       if (existing && Date.now() - existing.time < 3600000) return structuredClone(existing.value);
