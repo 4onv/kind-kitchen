@@ -133,8 +133,12 @@ const helperActor = new RegExp("\\b(?:(?:your|the|a) (?:trusted )?)?helper\\s+(?
 const cleanupTools = /\b(?:tools?|cups?|spoons?|pots?|pans?|dishes|bowls?|utensils?|colanders?|skillets?|spatulas?|plates?|forks?)\b/i;
 function riskyStep(step) {
   const text = `${step.title || ""} ${step.instruction || ""}`;
+  // A counted portion ("12 slices of cheese") is not an instruction to slice.
+  // Strip only that noun phrase; a knife, hot food, or an actual slicing verb
+  // elsewhere in the same instruction must still trigger its own helper gate.
+  const actions = text.replace(/\b(?:\d+(?:\/\d+)?|a|one|two|three|four) slices? of\b/gi, "portions of");
   return ["cut", "heat"].includes(step.visual) ||
-    hazards.test(text.replace(/\boven mitts?\b/gi, "")) ||
+    hazards.test(actions.replace(/\boven mitts?\b/gi, "")) ||
     warmHandling.test(text.replace(/\bwarm (?:running |tap |clean |soapy )*water\b/gi, ""));
 }
 function instructionIssues(steps) {
@@ -581,7 +585,7 @@ export function validateRecipePlan(input, sources = []) {
     if (seconds !== undefined || result.timer !== undefined)
       need(result.timer === seconds, `Step ${i + 1}: timer and instruction duration disagree or one is missing. Include exactly one numeric duration in the instruction and the same number of seconds in timer. Do not invent a timer for a non-timed action.`);
     if (
-      timedAction.test(instruction) ||
+      timedAction.test(instruction.replace(/\bbaking (?:sheets?|trays?|dishes|dish|pans?)\b/gi, "tray")) ||
       /\b(?:cook|heat|boil|fry|toast) (?:the |a |your )?(?:food|mixture|water|pasta|bread|pan|pot)|\buntil (?:soft|tender|golden|brown|ready|cooked)\b|\blet .{0,35} cool\b/i.test(
         instruction,
       )
@@ -738,15 +742,15 @@ export async function generateRecipePlan(
       503,
       "New recipe search is not connected yet. You can still use your saved recipes.",
     );
-  const deadline = now() + 120_000;
+  const deadline = now() + 60_000;
   try {
     // Pin verified model IDs so a moving latest alias cannot silently change behavior.
-    let model = (config.GEMINI_RECIPE_MODEL || "gemini-3.6-flash").replace(
+    let model = (config.GEMINI_RECIPE_MODEL || "gemini-3.1-flash-lite").replace(
       /^models\//,
       "",
     );
     const fallbackModel = (
-      config.GEMINI_RECIPE_FALLBACK_MODEL ?? "gemini-3.1-flash-lite"
+      config.GEMINI_RECIPE_FALLBACK_MODEL ?? "gemini-3.6-flash"
     ).replace(/^models\//, "");
     if (
       !/^[a-zA-Z0-9._-]+$/.test(model) ||
@@ -765,7 +769,7 @@ export async function generateRecipePlan(
       const canFallback = attempt === 0 && fallbackModel && fallbackModel !== model;
       // Reserve time for the alternate model instead of spending the whole budget
       // on an overloaded primary. The second attempt gets only the remaining time.
-      const signal = AbortSignal.timeout(canFallback ? Math.min(35_000, remaining) : remaining);
+      const signal = AbortSignal.timeout(canFallback ? Math.min(25_000, remaining) : remaining);
       try {
         const response = await fetchImpl(
           "https://generativelanguage.googleapis.com/v1beta/models/" +

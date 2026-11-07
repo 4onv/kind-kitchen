@@ -1,10 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createCloudApi } from './cloud.mjs';
+import { createServices } from './services.mjs';
+import { validateRecipePlan } from './recipe-plan.mjs';
+import records from './recipe-library.json' with { type: 'json' };
 
-const schema = readFileSync(new URL('../drizzle/0000_lovely_domino.sql', import.meta.url), 'utf8');
+const migrations = new URL('../drizzle/', import.meta.url);
+const schema = readdirSync(migrations).filter(name => name.endsWith('.sql')).sort().map(name => readFileSync(new URL(name, migrations), 'utf8')).join('\n');
 const secret = 'test-session-secret-not-a-real-deployment-key';
 const unpack = token => JSON.parse(Buffer.from(token.split('.')[0], 'base64url').toString());
 
@@ -16,11 +20,17 @@ function fixture(t, overrides = {}) {
   }; } }; } };
   let time = 1800000000000, recipeCalls = 0, narrationCalls = 0;
   const services = {
-    async recipe(query) { recipeCalls++; return { recipe: { title: query }, provider: 'gemini', message: 'Fixture' }; },
+    recipe: undefined,
     async narrate(text, slow) { narrationCalls++; assert.equal(slow, true); return new Uint8Array([73, 68, 51]); },
   };
   const config = { MOBILE_DB: db, MOBILE_SESSION_SECRET: secret, GEMINI_API_KEY: 'test-private-gemini', ELEVENLABS_API_KEY: 'test-private-eleven', ELEVENLABS_VOICE_ID: 'test-voice', ...overrides };
-  const create = () => createCloudApi({ config, services, now: () => time });
+  const create = () => {
+    const real = createServices({ catalog: [], config, now: () => time, generateRecipe: async query => {
+      recipeCalls++; return { recipe: validateRecipePlan({ ...structuredClone(records[0].recipe), title: query }), provider: 'gemini', message: 'Fixture' };
+    } });
+    services.recipe = real.recipe;
+    return createCloudApi({ config, services, now: () => time });
+  };
   let handler = create();
   const call = (action, body, token, extras = {}) => {
     const request = new Request(`https://kitchen.example/api/mobile/${action}`, {
@@ -66,14 +76,19 @@ test('tampered and expired tokens fail; signed renewal preserves the installatio
 
 test('durable device quotas hold across concurrent requests, renewal, and worker replacement', async t => {
   const f = fixture(t), session = await (await f.call('session', {})).json();
-  const results = await Promise.all(Array.from({ length: 4 }, () => f.call('recipe', { query: 'soup' }, session.token)));
-  assert.deepEqual(results.map(r => r.status).sort(), [200, 200, 200, 429]);
-  assert.equal(f.counts().recipeCalls, 3);
+  const results = await Promise.all(Array.from({ length: 7 }, (_, i) => f.call('recipe', { query: `soup ${i}` }, session.token)));
+  assert.deepEqual(results.map(r => r.status).sort(), [200, 200, 200, 200, 200, 200, 429]);
+  assert.equal(f.counts().recipeCalls, 6);
   const renewed = await (await f.call('session', {}, session.token)).json();
   f.resetWorker();
   const blocked = await f.call('recipe', { query: 'salad' }, renewed.token);
   assert.equal(blocked.status, 429); assert.ok(Number(blocked.headers.get('retry-after')) > 0);
-  assert.equal(f.counts().recipeCalls, 3);
+  const error = await blocked.json();
+  assert.equal(error.code, 'RECIPE_DEVICE_LIMIT'); assert.equal(error.retryAfter, Number(blocked.headers.get('retry-after')));
+  assert.equal(f.counts().recipeCalls, 6);
+  assert.equal((await f.call('recipe', { query: 'SOUP   0' }, renewed.token)).status, 200);
+  assert.equal((await f.call('recipe', { query: 'Taco' }, renewed.token)).status, 200);
+  assert.equal(f.counts().recipeCalls, 6);
 });
 
 test('global paid quota bounds different devices and Cloudflare IPs before provider calls', async t => {
@@ -81,12 +96,35 @@ test('global paid quota bounds different devices and Cloudflare IPs before provi
   for (let i = 1; i <= 3; i++) {
     const extras = { cloudflare: true, headers: { 'cf-connecting-ip': `192.0.2.${i}` } };
     const session = await (await f.call('session', {}, undefined, extras)).json();
-    const response = await f.call('recipe', { query: 'salad' }, session.token, extras);
+    const response = await f.call('recipe', { query: `salad ${i}` }, session.token, extras);
     assert.equal(response.status, i <= 2 ? 200 : 429);
+    if (i === 3) {
+      assert.equal((await response.json()).code, 'RECIPE_SERVICE_LIMIT');
+      f.resetWorker();
+      const cached = await f.call('recipe', { query: 'salad 1' }, session.token, extras);
+      assert.equal(cached.status, 200); assert.equal((await cached.json()).cached, true);
+    }
   }
   assert.equal(f.counts().recipeCalls, 2);
   const keys = f.sqlite.prepare('SELECT key FROM mobile_usage').all().map(row => row.key).join(' ');
   assert.ok(!keys.includes('192.0.2.')); assert.ok(!keys.includes('Bearer'));
+  // Rejected admission did not partially charge device/IP/hour counters.
+  const total = f.sqlite.prepare("SELECT SUM(count) AS total FROM mobile_usage WHERE key LIKE 'recipe:%'").get().total;
+  assert.equal(total, 10);
+});
+
+test('simultaneous canonical searches generate once and remain free after the paid budget is exhausted', async t => {
+  const f = fixture(t, { MOBILE_RECIPE_DAILY_LIMIT: '1' }), session = await (await f.call('session', {})).json();
+  const results = await Promise.all(['pasta soup', ' PASTA   SOUP ', 'pasta soup'].map(query => f.call('recipe', { query }, session.token)));
+  assert.deepEqual(results.map(result => result.status), [200, 200, 200]);
+  assert.equal(f.counts().recipeCalls, 1);
+  assert.equal((await f.call('recipe', { query: 'different meal' }, session.token)).status, 429);
+  f.config.MOBILE_PAID_API_DISABLED = 'true';
+  f.config.GEMINI_API_KEY = '';
+  f.resetWorker();
+  assert.equal((await f.call('recipe', { query: 'pasta soup' }, session.token)).status, 200);
+  assert.equal((await f.call('recipe', { query: 'Taco' }, session.token)).status, 200);
+  assert.equal(f.counts().recipeCalls, 1);
 });
 
 test('shared Wi-Fi permits 30 sessions but spoofed forwarding headers cannot bypass that limit', async t => {

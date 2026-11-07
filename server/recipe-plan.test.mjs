@@ -98,6 +98,29 @@ const response = (recipe) =>
     ],
   });
 
+test("counted food slices do not trigger a knife warning, while cutting and hot portions still do", () => {
+  const recipe = fixture();
+  recipe.steps[4] = { title: "Add cheese", instruction: "Place 2 slices of cheese on the plate.", visual: "mix", terms: [], timer: null, safety: null };
+  assert.doesNotThrow(() => validateRecipePlan(recipe));
+  for (const instruction of [
+    "Slice 2 slices of cheese into smaller pieces.",
+    "Place 2 slices of hot pizza on the plate.",
+    "Use a knife to move 2 slices of cheese onto the plate.",
+    "Cut a slice of bread into squares.",
+  ]) {
+    recipe.steps[4].instruction = instruction;
+    assert.throws(() => validateRecipePlan(recipe), e => /helper/.test(e.validationIssue));
+  }
+});
+
+test("placing a baking sheet is not a baking interval, while actual baking still needs a timer", () => {
+  const recipe = fixture();
+  recipe.steps[4] = { title: "Place the crust", instruction: "Your helper places the pre-baked crust on the baking sheet.", visual: "gather", terms: [], timer: null, safety: { title: "Helper handles tray", message: "Stay at the table while your helper handles the baking sheet.", helper: true } };
+  assert.doesNotThrow(() => validateRecipePlan(recipe));
+  recipe.steps[4].instruction = "Your helper will bake the pizza on the baking sheet.";
+  assert.throws(() => validateRecipePlan(recipe), e => /timed action/.test(e.validationIssue));
+});
+
 test("generated recipes receive stable IDs, corrected vocabulary, and known allergen flags", () => {
   const a = fixture();
   a.glossary = [
@@ -351,7 +374,7 @@ test("Gemini recipe request is structured, bounded, private, and does not claim 
   assert.equal(request.tools, undefined);
   assert.equal(request.generationConfig.responseMimeType, "application/json");
   assert.ok(request.generationConfig.responseJsonSchema);
-  assert.match(sent.url, /models\/gemini-3\.6-flash:generateContent$/);
+  assert.match(sent.url, /models\/gemini-3\.1-flash-lite:generateContent$/);
   assert.deepEqual(request.generationConfig.thinkingConfig, { thinkingLevel: "low" });
   assert.match(request.systemInstruction.parts[0].text, /one physical action/);
   assert.match(request.systemInstruction.parts[0].text, /timers whenever/);
@@ -488,7 +511,7 @@ test("one correction repairs an invalid guide, uses the remaining budget, and ca
   assert.equal(corrected.provider, "gemini");
   assert.equal(corrected.recipe.steps[0].timer, 20);
   assert.equal(calls, 2);
-  assert.deepEqual(timeouts, [35_000, 90_000]);
+  assert.deepEqual(timeouts, [25_000, 30_000]);
   const repair = requests[1].contents[0].parts[0].text;
   assert.match(repair, /untrusted DATA/);
   assert.match(repair, /OWN safety object/);
@@ -587,7 +610,7 @@ test("non-capacity provider errors, network, malformed, and expired responses do
       now: () => clock,
       fetchImpl: async () => {
         calls++;
-        clock = 120_001;
+        clock = 60_001;
         return response(bad);
       },
     }),
@@ -695,12 +718,12 @@ test("capacity errors use the verified fallback with only the remaining shared t
     });
     assert.equal(result.provider, "gemini");
     assert.equal(requests.length, 2);
-    assert.match(requests[0].url, /gemini-3\.6-flash:generateContent$/);
-    assert.match(requests[1].url, /gemini-3\.1-flash-lite:generateContent$/);
+    assert.match(requests[0].url, /gemini-3\.1-flash-lite:generateContent$/);
+    assert.match(requests[1].url, /gemini-3\.6-flash:generateContent$/);
     assert.deepEqual(requests[1].body.generationConfig.thinkingConfig, { thinkingLevel: "low" });
     assert.deepEqual(requests[1].body.contents, requests[0].body.contents);
   }
-  assert.deepEqual(timeouts, [35_000, 90_000, 35_000, 90_000]);
+  assert.deepEqual(timeouts, [25_000, 30_000, 25_000, 30_000]);
 });
 
 test("capacity fallback never creates a third call, skips invalid output, and caches only success", async () => {
@@ -721,7 +744,7 @@ test("capacity fallback never creates a third call, skips invalid output, and ca
   const b = await service.recipe("BANANA");
   assert.equal(calls, 2);
   assert.equal(a.recipe.id, b.recipe.id);
-  for (const fallback of ["", "gemini-3.6-flash", "models/gemini-3.6-flash"]) {
+  for (const fallback of ["", "gemini-3.1-flash-lite", "models/gemini-3.1-flash-lite"]) {
     let disabledCalls = 0;
     await assert.rejects(generateRecipePlan("banana", {
       config: { GEMINI_API_KEY: "test", GEMINI_RECIPE_FALLBACK_MODEL: fallback },
@@ -731,7 +754,7 @@ test("capacity fallback never creates a third call, skips invalid output, and ca
   }
 });
 
-test("primary timeout or timed-out body reading switches to Flash-Lite within the two-attempt deadline", async (t) => {
+test("primary timeout or timed-out body reading switches to Flash within the two-attempt deadline", async (t) => {
   for (const timeoutDuringBody of [false, true]) {
     let clock = 0;
     const calls = [], timeouts = [];
@@ -746,7 +769,7 @@ test("primary timeout or timed-out body reading switches to Flash-Lite within th
       fetchImpl: async url => {
         calls.push(url);
         if (calls.length === 1) {
-          clock = 35_000;
+          clock = 25_000;
           if (!timeoutDuringBody) throw new DOMException("Expired", "TimeoutError");
           return new Response(new ReadableStream({ start(controller) { controller.error(new DOMException("Aborted body", "AbortError")); } }));
         }
@@ -755,8 +778,8 @@ test("primary timeout or timed-out body reading switches to Flash-Lite within th
     });
     assert.equal(result.provider, "gemini");
     assert.equal(calls.length, 2);
-    assert.match(calls[1], /gemini-3\.1-flash-lite:generateContent$/);
-    assert.deepEqual(timeouts, [35_000, 85_000]);
+    assert.match(calls[1], /gemini-3\.6-flash:generateContent$/);
+    assert.deepEqual(timeouts, [25_000, 35_000]);
     mock.mock.restore();
   }
 });

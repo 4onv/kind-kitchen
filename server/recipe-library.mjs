@@ -1,9 +1,11 @@
 import records from './recipe-library.json' with { type: 'json' };
 import { normalizeMetricCupLabels, validateRecipePlan } from './recipe-plan.mjs';
+import { recipeQueryKey } from '../mobile/src/recipeQuery.mjs';
 
-// Only these complete queries match. Do not remove punctuation or modifiers:
+// Only these complete, conservatively spelling-corrected queries match.
+// Do not remove punctuation or modifiers:
 // "taco without cheese", allergies, servings and protein changes need generation.
-const normalizeAlias = query => query.trim().toLowerCase().replace(/\s+/g, ' ');
+const normalizeAlias = recipeQueryKey;
 const guides = new Map();
 
 for (const record of records) {

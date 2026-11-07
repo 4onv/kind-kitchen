@@ -50,6 +50,8 @@ npm test
 npx expo export --platform all
 ```
 
+Search corrects common food-word typos before matching. Ready recipes and previously completed requests are reused without another Gemini call. New requests use Gemini 3.1 Flash-Lite first, with 3.6 Flash available as fallback; both attempts share a 60-second deadline. Full requests retain dietary modifiers when caching.
+
 Tests cover recipe references, helper gates, measurements, API authentication, validation, rate limits, provider fallbacks, narration caching, and cancellation during speech requests or playback.
 
 ## Current boundaries

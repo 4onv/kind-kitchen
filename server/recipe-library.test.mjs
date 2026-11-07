@@ -7,7 +7,7 @@ import { validateRecipePlan } from './recipe-plan.mjs';
 
 test('exact case/whitespace aliases serve edited Gemini guides without a provider call', async () => {
   const service = createServices({ catalog: [], config: {}, fetchImpl: () => { throw Error('No provider call is allowed'); } });
-  for (const query of ['Kung Pao Chicken', '  KUNG   PAO\nCHICKEN ', 'Taco', ' TAcOs ']) {
+  for (const query of ['Kung Pao Chicken', '  KUNG   PAO\nCHICKEN ', 'Kung Pao Chiken', 'Taco', ' TAcOs ', 'tacooo', 'taoc']) {
     const result = await service.recipe(query);
     assert.equal(result.cached, true);
     assert.equal(result.provider, 'gemini');
@@ -21,11 +21,11 @@ test('exact case/whitespace aliases serve edited Gemini guides without a provide
 test('modified protein, allergy, serving and unrelated requests still use the provider path', async () => {
   let calls = 0;
   const service = createServices({ catalog: [], config: { GEMINI_API_KEY: 'test', GEMINI_RECIPE_FALLBACK_MODEL: '' }, fetchImpl: async () => { calls++; return new Response('provider unavailable', { status: 503 }); } });
-  for (const query of ['Kung Pao Chicken without peanuts', 'vegan taco', 'chicken tacos', 'Taco for one', 'taco no dairy', 'pasta', 'taco!']) {
+  for (const query of ['Kung Pao Chicken without peanuts', 'Kung Pao Chiken without peanuts', 'vegan taco', 'vegan tacooo', 'chicken tacos', 'Taco for one', 'taco no dairy', 'pasta', 'taco!', 'tacu tacu']) {
     assert.equal(getReusableRecipe(query), undefined);
     await assert.rejects(service.recipe(query), error => error.status === 503);
   }
-  assert.equal(calls, 7);
+  assert.equal(calls, 10);
 });
 
 test('mutating a returned guide cannot affect later callers or aliases', async () => {

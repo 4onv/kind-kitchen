@@ -5,12 +5,9 @@ import { ApiError, createServices, validateCatalog } from './services.mjs';
 
 const HOUR = 3600, DAY = 86400, MAX_BODY = 12000;
 const audience = 'kind-kitchen-mobile';
-const quotaSql = `INSERT INTO mobile_usage (key, count, expires_at) VALUES (?1, ?2, ?3)
-ON CONFLICT(key) DO UPDATE SET count = mobile_usage.count + excluded.count
-WHERE mobile_usage.count + excluded.count <= ?4 RETURNING count`;
 
 class CloudError extends ApiError {
-  constructor(status, message, retryAfter) { super(status, message); this.retryAfter = retryAfter; }
+  constructor(status, message, retryAfter, code) { super(status, message); this.retryAfter = retryAfter; this.code = code; }
 }
 const unavailable = () => new CloudError(503, 'The cooking service is temporarily unavailable. Please try again shortly.');
 const unauthorized = () => new CloudError(401, 'Your app connection has expired. Please reconnect.');
@@ -80,27 +77,44 @@ async function bodyJson(request) {
   } finally { clearTimeout(timer); reader.releaseLock(); }
 }
 
-/** Each counter is an atomic capped D1 UPSERT. Exhaustion or D1 failure never reaches a paid provider. */
+/** Admit every bucket in one atomic statement; rejected requests spend no quota. */
 async function consume(db, time, buckets) {
   if (!db || typeof db.prepare !== 'function') throw unavailable();
-  for (const { key, window, limit, amount = 1 } of buckets) {
+  const values = [], bindings = [];
+  const details = buckets.map(({ key, window, limit, amount = 1, code = 'USAGE_LIMIT' }, index) => {
     const start = Math.floor(time / window) * window;
-    const retryAfter = start + window - time;
-    if (amount > limit) throw new CloudError(429, 'This cooking service has reached its usage limit. Please try again later.', retryAfter);
-    let result;
-    try {
-      result = await db.prepare(quotaSql).bind(`${key}:${start}`, amount, start + window + DAY, limit).first();
-    } catch { throw unavailable(); }
-    if (!result) throw new CloudError(429, 'This cooking service has reached its usage limit. Please try again later.', retryAfter);
+    values.push(`(?${index * 4 + 1}, ?${index * 4 + 2}, ?${index * 4 + 3}, ?${index * 4 + 4})`);
+    bindings.push(`${key}:${start}`, amount, start + window + DAY, limit);
+    return { key: `${key}:${start}`, retryAfter: start + window - time, code };
+  });
+  const requested = `WITH requested(key, amount, expires_at, cap) AS (VALUES ${values.join(',')})`;
+  const denied = `SELECT r.key FROM requested r LEFT JOIN mobile_usage u ON u.key = r.key WHERE COALESCE(u.count, 0) + r.amount > r.cap`;
+  let result, blocked;
+  try {
+    result = await db.prepare(`${requested}
+      INSERT INTO mobile_usage (key, count, expires_at)
+      SELECT key, amount, expires_at FROM requested WHERE NOT EXISTS (${denied})
+      ON CONFLICT(key) DO UPDATE SET count = mobile_usage.count + excluded.count
+      RETURNING key`).bind(...bindings).first();
+    if (!result) blocked = await db.prepare(`${requested} ${denied} LIMIT 1`).bind(...bindings).first();
+  } catch { throw unavailable(); }
+  if (!result) {
+    const limit = details.find(item => item.key === blocked?.key) || details[0];
+    const minutes = Math.max(1, Math.ceil(limit.retryAfter / 60));
+    const wait = minutes < 60 ? `${minutes} minute${minutes === 1 ? '' : 's'}` : `${Math.ceil(minutes / 60)} hour${Math.ceil(minutes / 60) === 1 ? '' : 's'}`;
+    const message = limit.code.startsWith('RECIPE_')
+      ? `New recipe searches are paused for about ${wait}. You can still open saved recipes or repeat a search that already worked.`
+      : `This service has reached its current allowance. Please try again in about ${wait}.`;
+    throw new CloudError(429, message, limit.retryAfter, limit.code);
   }
 }
 
 /**
  * Native API handler shared by route handlers and isolated tests. Never imports Node HTTP.
- * @param {{config: Record<string, any>, catalog?: Array<{id: string, title: string, description: string, tags: string[]}>, now?: () => number, fetchImpl?: typeof fetch, services?: {recipe: (query: string) => Promise<any>, narrate: (text: string, slow: boolean) => Promise<Uint8Array>}}} options
+ * @param {{config: Record<string, any>, catalog?: Array<{id: string, title: string, description: string, tags: string[]}>, now?: () => number, fetchImpl?: typeof fetch, services?: {recipe: (query: string, options: {beforeGenerate: () => Promise<void>}) => Promise<any>, narrate: (text: string, slow: boolean) => Promise<Uint8Array>}}} options
  */
 export function createCloudApi({ config, catalog = [], now = Date.now, fetchImpl = fetch, services: injectedServices }) {
-  const services = injectedServices || createServices({ catalog: validateCatalog(catalog), config, fetchImpl });
+  const services = injectedServices || createServices({ catalog: validateCatalog(catalog), config, fetchImpl, now });
   return async function handle(request) {
     const headers = new Headers({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
     const json = (status, data) => Response.json(data, { status, headers });
@@ -149,20 +163,23 @@ export function createCloudApi({ config, catalog = [], now = Date.now, fetchImpl
         const enabled = config.MOBILE_PAID_API_DISABLED !== 'true';
         return json(200, { ok: true, recipeSearch: enabled && !!config.GEMINI_API_KEY, naturalVoice: enabled && !!(config.ELEVENLABS_API_KEY && config.ELEVENLABS_VOICE_ID) });
       }
-      if (config.MOBILE_PAID_API_DISABLED === 'true') throw unavailable();
       const body = await bodyJson(request);
       if (action === 'recipe') {
         if (typeof body.query !== 'string' || !body.query.trim() || body.query.length > 180) throw new CloudError(400, 'Search must be between 1 and 180 characters.');
-        if (!config.GEMINI_API_KEY) throw unavailable();
-        await consume(db, time, [
-          { key: `recipe:device:short:${device}`, window: 600, limit: 3 },
-          { key: `recipe:device:day:${device}`, window: DAY, limit: 10 },
-          { key: `recipe:ip:${ip}`, window: HOUR, limit: 10 },
-          { key: 'recipe:global:hour', window: HOUR, limit: 20 },
-          { key: 'recipe:global:day', window: DAY, limit: safeLimit(config.MOBILE_RECIPE_DAILY_LIMIT, 40, 500) },
-        ]);
-        return json(200, await services.recipe(body.query.trim()));
+        return json(200, await services.recipe(body.query.trim(), { beforeGenerate: async () => {
+          if (config.MOBILE_PAID_API_DISABLED === 'true' || !config.GEMINI_API_KEY) throw unavailable();
+          const hourly = safeLimit(config.MOBILE_RECIPE_HOURLY_LIMIT, 40, 500);
+          await consume(db, Math.floor(now() / 1000), [
+            { key: `recipe:device:short:${device}`, window: 600, limit: safeLimit(config.MOBILE_RECIPE_DEVICE_SHORT_LIMIT, 6, 30), code: 'RECIPE_DEVICE_LIMIT' },
+            { key: `recipe:device:day:${device}`, window: DAY, limit: safeLimit(config.MOBILE_RECIPE_DEVICE_DAILY_LIMIT, 20, 100), code: 'RECIPE_DEVICE_LIMIT' },
+            // Shared school Wi-Fi gets the global hourly allowance, not a smaller cap.
+            { key: `recipe:ip:${ip}`, window: HOUR, limit: hourly, code: 'RECIPE_SERVICE_LIMIT' },
+            { key: 'recipe:global:hour', window: HOUR, limit: hourly, code: 'RECIPE_SERVICE_LIMIT' },
+            { key: 'recipe:global:day', window: DAY, limit: safeLimit(config.MOBILE_RECIPE_DAILY_LIMIT, 40, 500), code: 'RECIPE_SERVICE_LIMIT' },
+          ]);
+        } }));
       }
+      if (config.MOBILE_PAID_API_DISABLED === 'true') throw unavailable();
       if (typeof body.text !== 'string' || !body.text.trim() || body.text.length > 1800 || (body.slow !== undefined && typeof body.slow !== 'boolean')) {
         throw new CloudError(400, 'Provide 1–1,800 characters and an optional slow boolean.');
       }
@@ -179,8 +196,12 @@ export function createCloudApi({ config, catalog = [], now = Date.now, fetchImpl
       headers.set('Content-Length', String(audio.byteLength));
       return new Response(audio, { status: 200, headers });
     } catch (error) {
-      if (error instanceof CloudError && error.retryAfter) headers.set('Retry-After', String(error.retryAfter));
-      return json(error instanceof ApiError ? error.status : 503, { error: error instanceof ApiError ? error.message : 'The cooking service is temporarily unavailable. Please try again shortly.' });
+      if (error instanceof ApiError && error.retryAfter) headers.set('Retry-After', String(error.retryAfter));
+      return json(error instanceof ApiError ? error.status : 503, {
+        error: error instanceof ApiError ? error.message : 'The cooking service is temporarily unavailable. Please try again shortly.',
+        ...(error instanceof ApiError && error.code ? { code: error.code } : {}),
+        ...(error instanceof ApiError && error.retryAfter ? { retryAfter: error.retryAfter } : {}),
+      });
     }
   };
 }

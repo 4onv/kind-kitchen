@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { generateRecipePlan, RecipePlanError } from './recipe-plan.mjs';
 import { getReusableRecipe } from './recipe-library.mjs';
+import { createRecipeCache, RecipeCacheError } from './recipe-cache.mjs';
+import { normalizeRecipeQuery } from '../mobile/src/recipeQuery.mjs';
 
 const MAX_AUDIO = 8 * 1024 * 1024;
 
@@ -54,9 +56,9 @@ async function boundedResponse(response, maxBytes) {
   return Buffer.concat(chunks, size);
 }
 
-export function createServices({ catalog, config, fetchImpl = fetch }) {
+export function createServices({ catalog, config, fetchImpl = fetch, now = Date.now, generateRecipe = generateRecipePlan }) {
   const cache = new Map(); let cacheBytes = 0;
-  const recipeCache = new Map();
+  const recipeCache = createRecipeCache({ db: config.MOBILE_DB, now });
   return {
     async search(query) {
       const fallback = message => ({ recipes: localSearch(query, catalog), provider: 'local', message });
@@ -86,19 +88,21 @@ export function createServices({ catalog, config, fetchImpl = fetch }) {
           : 'Gemini is unavailable. Showing local matches instead.');
       }
     },
-    async recipe(query) {
+    async recipe(query, { beforeGenerate = async () => {} } = {}) {
+      query = normalizeRecipeQuery(query);
       const reusable = getReusableRecipe(query);
       if (reusable) return reusable;
-      const key = query.trim().toLowerCase();
-      const existing = recipeCache.get(key);
-      if (existing && Date.now() - existing.time < 3600000) return structuredClone(existing.value);
       try {
-        const value = await generateRecipePlan(query, { config, fetchImpl });
-        if (recipeCache.size >= 20) recipeCache.delete(recipeCache.keys().next().value);
-        recipeCache.set(key, { time: Date.now(), value });
-        return structuredClone(value);
+        return await recipeCache.getOrCreate(query, async () => {
+          await beforeGenerate();
+          return generateRecipe(query, { config, fetchImpl });
+        });
       } catch (error) {
-        if (error instanceof RecipePlanError) throw new ApiError(error.status, error.message);
+        if (error instanceof RecipePlanError || error instanceof RecipeCacheError) {
+          const wrapped = new ApiError(error.status, error.message);
+          wrapped.code = error.code; wrapped.retryAfter = error.retryAfter;
+          throw wrapped;
+        }
         throw error;
       }
     },

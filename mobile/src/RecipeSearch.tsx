@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -10,6 +10,8 @@ import {
 import type { ConnectionState } from "./connection";
 export type RecipeSearchProps = {
   query: string;
+  correctedQuery?: string | null;
+  retryAt?: number;
   onChangeQuery: (text: string) => void;
   onSearch: (query?: string) => void;
   onCancel: () => void;
@@ -23,6 +25,19 @@ export type RecipeSearchProps = {
   large: boolean;
 };
 export default function RecipeSearch(p: RecipeSearchProps) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    setNow(Date.now());
+    if (!p.retryAt || p.retryAt <= Date.now()) return;
+    const timer = setInterval(() => {
+      const next = Date.now();
+      setNow(next);
+      if (next >= p.retryAt!) clearInterval(timer);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [p.retryAt]);
+  const retrySeconds = Math.max(0, Math.ceil(((p.retryAt || 0) - now) / 1000));
+  const retryTime = p.retryAt ? new Date(p.retryAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
   const seconds = Math.max(0, Math.floor(p.elapsed || 0));
   const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   const text = [styles.body, p.large && styles.large];
@@ -96,6 +111,11 @@ export default function RecipeSearch(p: RecipeSearchProps) {
       {p.query.length > 0 && p.query.trim().length < 3 && (
         <Text style={styles.hint}>Type at least 3 letters.</Text>
       )}
+      {!!p.correctedQuery && (
+        <Text accessibilityLiveRegion="polite" style={[styles.hint, p.large && styles.large]}>
+          Using “{p.correctedQuery}” for this search.
+        </Text>
+      )}
       {p.connection === "checking" && !p.busy && (
         <Text accessibilityLiveRegion="polite" style={styles.status}>
           Connecting automatically…
@@ -106,12 +126,11 @@ export default function RecipeSearch(p: RecipeSearchProps) {
           <View style={styles.busyHeading}>
             <ActivityIndicator color="#315E83" />
             <Text accessibilityRole="header" style={styles.panelTitle}>
-              Writing your cooking guide
+              Getting your cooking guide
             </Text>
           </View>
           <Text style={text}>
-            Preparing small steps, timers, and safety reminders. This can take
-            up to 2 minutes.
+            Preparing your steps. Allow about a minute. You can cancel while you wait.
           </Text>
           <Text style={styles.time} accessibilityLabel={`Time elapsed ${time}`}>
             Time elapsed {time}
@@ -127,7 +146,19 @@ export default function RecipeSearch(p: RecipeSearchProps) {
           <Text accessibilityLiveRegion="polite" style={text}>
             {p.error.message}
           </Text>
-          {p.error.retryable && action("Try again", () => p.onSearch())}
+          {!!p.retryAt && (
+            <View style={{ gap: 5 }}>
+              <Text style={text}>
+                {retrySeconds > 0 ? `You can try this search again at ${retryTime}.` : "You can try this search again now."}
+              </Text>
+              {retrySeconds > 0 && (
+                <Text accessibilityLiveRegion="none" style={styles.time}>
+                  Time to retry {Math.floor(retrySeconds / 60)}:{String(retrySeconds % 60).padStart(2, "0")}
+                </Text>
+              )}
+            </View>
+          )}
+          {p.error.retryable && action("Try again", () => p.onSearch(), false, retrySeconds > 0)}
           {action(
             "Use a ready recipe",
             () => {

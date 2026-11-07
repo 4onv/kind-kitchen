@@ -54,6 +54,8 @@ import {
 } from "./src/connection";
 import RecipeSearch from "./src/RecipeSearch";
 import { searchLearningTerms } from "./src/learningSearch";
+import { normalizeRecipeQuery, recipeQueryKey } from "./src/recipeQuery.mjs";
+import { recipeRetryDeadline, rememberRecipeRequest, requestedRecipeId, requestNeedsExactMatch, restoreRecipeRequests, type RecipeRequest } from "./src/recipeSearchState";
 const SERVICE_BASE = process.env.EXPO_PUBLIC_API_URL || HOSTED_API;
 
 const builtinRecipes = rawRecipes as Recipe[],
@@ -146,6 +148,10 @@ function ReadButton({
 
 function Kitchen() {
   const [customRecipes, setCustomRecipes] = useState<Recipe[]>([]);
+  const [recipeRequests, setRecipeRequests] = useState<RecipeRequest[]>([]);
+  const searchCooldown = useRef<{ key: string; retryAt: number; title: string; message: string } | null>(null);
+  const [correctedQuery, setCorrectedQuery] = useState<string | null>(null);
+  const searchInFlight = useRef(false);
   const [learningQuery, setLearningQuery] = useState("");
   const recipes = useMemo(
     () => [...builtinRecipes, ...customRecipes],
@@ -199,6 +205,7 @@ function Kitchen() {
       title: string;
       message: string;
       retryable: boolean;
+      retryAt?: number;
     } | null>(null);
   const connectionEpoch = useRef(0),
     sessionAbort = useRef<AbortController | null>(null),
@@ -212,8 +219,8 @@ function Kitchen() {
   const recipe = recipes.find((r) => r.id === selected) || recipes[0],
     current = recipe.steps[step] || recipe.steps[0];
   const txt = [styles.body, large && styles.large];
-  const stateSnapshot = useRef({ favorites, history, large, slow, voice, naturalVoice, resume, customRecipes });
-  stateSnapshot.current = { favorites, history, large, slow, voice, naturalVoice, resume, customRecipes };
+  const stateSnapshot = useRef({ favorites, history, large, slow, voice, naturalVoice, resume, customRecipes, recipeRequests });
+  stateSnapshot.current = { favorites, history, large, slow, voice, naturalVoice, resume, customRecipes, recipeRequests };
   useEffect(() => {
     (async () => {
       const s = await readState();
@@ -223,6 +230,7 @@ function Kitchen() {
           .filter((r: Recipe | null): r is Recipe => r !== null);
         setCustomRecipes(restored);
         const restoredRecipes = [...builtinRecipes, ...restored];
+        setRecipeRequests(restoreRecipeRequests(s.recipeRequests, new Set(restoredRecipes.map(r => r.id))));
         setFavorites(
           Array.isArray(s.favorites)
             ? s.favorites.filter((id: string) =>
@@ -322,6 +330,7 @@ function Kitchen() {
     naturalVoice,
     resume,
     customRecipes,
+    recipeRequests,
     loaded,
     savingRecipe,
   ]);
@@ -405,6 +414,7 @@ function Kitchen() {
     abandonSearch();
     stopVoice();
     setQuery("");
+    setCorrectedQuery(null);
     setRanked(null);
     setCategory("All");
     setSearchError(null);
@@ -465,6 +475,7 @@ function Kitchen() {
   function changeQuery(value: string) {
     abandonSearch();
     setQuery(value);
+    setCorrectedQuery(null);
     setRanked(null);
     setSearchError(null);
   }
@@ -472,13 +483,16 @@ function Kitchen() {
     abandonSearch();
     setTab("discover");
     setQuery("");
+    setCorrectedQuery(null);
     setCategory("All");
     setRanked(null);
     setSearchError(null);
   }
   async function search(requested?: string, connected?: KitchenConnection) {
+    if (!loaded || searchInFlight.current) return;
     Keyboard.dismiss();
-    const input = (requested ?? query).trim();
+    const originalQuery = (requested ?? query).trim();
+    const input = normalizeRecipeQuery(originalQuery);
 
     if (input.length < 3) {
       setSearchError({
@@ -488,10 +502,21 @@ function Kitchen() {
       });
       return;
     }
-    setQuery(input);
+    setQuery(originalQuery);
+    const correction = input !== originalQuery.replace(/\s+/g, " ") ? input : null;
+    setCorrectedQuery(correction);
     setSearchError(null);
     setNotice("");
-    const readyRecipes = recipes.filter((r) =>
+    const previousId = requestedRecipeId(recipeRequests, input);
+    const previous = recipes.find(r => r.id === previousId);
+    if (previous) {
+      setCategory("All");
+      setRanked([previous.id]);
+      open(previous);
+      setNotice(`${correction ? `Using “${correction}” for this search. ` : ""}Opened the guide already on this phone.`);
+      return;
+    }
+    const readyRecipes = requestNeedsExactMatch(input) ? [] : recipes.filter((r) =>
       recipeMatches(input, [
         r.title,
         ...r.tags,
@@ -501,20 +526,29 @@ function Kitchen() {
     if (readyRecipes.length) {
       setCategory("All");
       setRanked(readyRecipes.map((r) => r.id));
-      if (readyRecipes.length === 1) open(readyRecipes[0]);
+      if (readyRecipes.length === 1) {
+        open(readyRecipes[0]);
+        if (correction) setNotice(`Using “${correction}” for this search.`);
+      }
       else
         setNotice(
           `Found ${readyRecipes.length} ready recipes. Choose one below.`,
         );
       return;
     }
+    const cooldown = searchCooldown.current;
+    if (cooldown?.key === recipeQueryKey(input) && Date.now() < cooldown.retryAt) {
+      setSearchError({ ...cooldown, retryable: true });
+      return;
+    }
     searchAbort.current?.abort();
     const request = new AbortController();
     searchAbort.current = request;
     const epoch = ++searchEpoch.current;
+    searchInFlight.current = true;
     setSearching(true);
     AccessibilityInfo.announceForAccessibility(
-      "Writing your cooking guide. You can cancel while you wait.",
+      "Getting your cooking guide. You can cancel while you wait.",
     );
     try {
       const active = connected || (await ensureConnection());
@@ -531,7 +565,7 @@ function Kitchen() {
           body: JSON.stringify({ query: input }),
           signal: request.signal,
         },
-        135000,
+        75000,
       );
       const body = await response.json();
       if (epoch !== searchEpoch.current) return;
@@ -547,15 +581,24 @@ function Kitchen() {
         return;
       }
       if (!response.ok) {
+        if (response.status === 429 || body.code === "RECIPE_IN_PROGRESS") {
+          const problem = {
+            key: recipeQueryKey(input),
+            retryAt: recipeRetryDeadline(body.retryAfter, response.headers.get("Retry-After")),
+            title: response.status === 429 ? "Online recipes need a pause" : "This recipe is still being prepared",
+            message: typeof body.error === "string" ? body.error : "Try again shortly. You can still open recipes already on this phone.",
+          };
+          searchCooldown.current = problem;
+          setSearchError({ ...problem, retryable: true });
+          return;
+        }
         setSearchError({
           title:
             response.status === 422
               ? "We couldn’t make this guide yet"
               : response.status === 502
                 ? "This guide needs another check"
-                : response.status === 429
-                  ? "Let’s take a short pause"
-                  : "The recipe maker is busy",
+                : "The recipe maker is busy",
           message:
             response.status === 503
               ? "It could not make your guide right now. Try again in a moment, or choose a ready-to-cook recipe below."
@@ -572,6 +615,7 @@ function Kitchen() {
           "This recipe needs another check. Please try again or choose a saved recipe.",
         );
       setCustomRecipes((all) => [...all.filter((r) => r.id !== next.id), next]);
+      setRecipeRequests(all => rememberRecipeRequest(all, originalQuery, next.id));
       setRanked([next.id]);
       setCategory("All");
       setSelected(next.id);
@@ -581,7 +625,7 @@ function Kitchen() {
       setConnectionStatus("ready");
       setScreen("detail");
       setNotice(
-        "Your cooking guide is ready. Review it with your trusted helper before cooking.",
+        `${correction ? `Using “${correction}” for this search. ` : ""}Your cooking guide is ready. Review it with your trusted helper before cooking.`,
       );
     } catch (error) {
       if (epoch === searchEpoch.current) {
@@ -601,7 +645,10 @@ function Kitchen() {
         });
       }
     } finally {
-      if (epoch === searchEpoch.current) setSearching(false);
+      if (epoch === searchEpoch.current) {
+        searchInFlight.current = false;
+        setSearching(false);
+      }
     }
   }
   function cancelSearch() {
@@ -611,8 +658,11 @@ function Kitchen() {
   function abandonSearch() {
     searchEpoch.current++;
     searchAbort.current?.abort();
+    searchInFlight.current = false;
     setSearching(false);
   }
+  const exactSearchOnly = requestNeedsExactMatch(query);
+  const exactSearchRecipe = exactSearchOnly ? requestedRecipeId(recipeRequests, query) : undefined;
   const matches = recipes
     .filter(
       (r) =>
@@ -621,7 +671,7 @@ function Kitchen() {
         (!query.trim() ||
           (ranked
             ? ranked.includes(r.id)
-            : recipeMatches(query, [
+            : exactSearchOnly ? r.id === exactSearchRecipe : recipeMatches(query, [
                 r.title,
                 r.description,
                 ...r.tags,
@@ -705,6 +755,8 @@ function Kitchen() {
               <KitchenHero saved={tab === "saved"} />
               <RecipeSearch
                 query={query}
+                correctedQuery={correctedQuery}
+                retryAt={searchError?.retryAt}
                 onChangeQuery={changeQuery}
                 onSearch={(value) => {
                   void search(value);
