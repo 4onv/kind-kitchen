@@ -11,7 +11,7 @@
 - The captured, validated live Gemini banana-yogurt guide renders all 14 steps and its timer in the app. This UI check replays the actual response through a mocked transport to avoid extra provider usage. Navigation during a pending search remains on the chosen screen when the response arrives.
 - The earlier starter-recipe check completed all 67 steps and 10 safety gates, including ingredient lists, search, favourites, timer pause, glossary, resume, completion, larger text, and a 320-pixel viewport. That broader check preceded the SDK/photo/generation update; it is not a physical device test.
 - Natural voice uses the authenticated ElevenLabs server adapter and expo-audio playback, with automatic device speech fallback. Turning off Natural voice uses device speech only. Provider credentials are never included in the mobile bundle. Physical playback and live provider checks remain separate from controller tests.
-- Live ElevenLabs verification is pending entry of the provider API key into the ignored server configuration. A subscription alone does not configure API access.
+- Live ElevenLabs verification passed through the authenticated `/narrate` endpoint: a short sentence using George and slower speech returned HTTP 200, `audio/mpeg`, 85,724 bytes, and a valid MP3 signature in about one second. Credentials are stored only in ignored server configuration. Native iPhone speaker playback still requires a device check.
 
 ## Live provider evidence and limits
 
