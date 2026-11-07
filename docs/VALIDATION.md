@@ -3,7 +3,7 @@
 ## Verified locally
 
 - Expo SDK 58 is installed with compatible dependencies. The running iPhone manifest reports SDK 58.0.0. TypeScript strict checking and Expo dependency compatibility checking pass.
-- Native iOS JavaScript/Hermes export succeeds with the real photo assets. This is not a signed iOS application build.
+- Native iOS, Android, and browser JavaScript exports succeed with the real photo assets. GitHub Actions also passed dependency installation, strict type checking, all 27 tests, and all-platform export for commit `84bf4de`. This is not a signed iOS application build. [CI run](https://github.com/4onv/kind-kitchen/actions/runs/42405489416).
 - All 27 catalog and API tests pass, covering ingredient/glossary references, measurements, helper gates, authentication, request limits, malformed provider output, unsafe preparations, timer durations, vocabulary, cache behaviour, and bounded corrective generation.
 - Twelve real photographs are bundled (937 KB), visually reviewed, and documented with source and licence information in `mobile/PHOTO_CREDITS.md`. Generated cooking illustrations have been removed.
 - Automated Edge interactions at a 390 × 844 touch viewport pass for photo credits, photo enlargement, a controlled generated-recipe response, mandatory helper review, a timer, a hazard acknowledgement, custom vocabulary, saved recipes, and restored cooking progress. No runtime errors occurred.
