@@ -3,13 +3,15 @@
 ## Verified locally
 
 - Expo SDK 58 is installed with compatible dependencies. The running iPhone manifest reports SDK 58.0.0. TypeScript strict checking and Expo dependency compatibility checking pass.
-- Native iOS, Android, and browser JavaScript exports succeed with the real photo assets. GitHub Actions also passed dependency installation, strict type checking, all 27 tests, and all-platform export for commit `84bf4de`. This is not a signed iOS application build. [CI run](https://github.com/4onv/kind-kitchen/actions/runs/42405489416).
+- Native iOS, Android, and browser JavaScript exports succeed with the real photo assets and ElevenLabs playback integration. GitHub Actions passed dependency installation, strict type checking, all 32 tests, and all-platform export for commit `c7d0fd6`. This is not a signed iOS application build. [CI run](https://github.com/4onv/kind-kitchen/actions/runs/42408324736).
+- Expo CLI is authenticated as `4onv`; the running iOS manifest reports SDK 58.0.0 and `extra.expoGo.username` as `4onv`. The iPhone must use this same Expo account.
 - All 32 tests pass. The 27 catalog and API tests cover ingredient/glossary references, measurements, helper gates, authentication, request limits, malformed provider output, unsafe preparations, timer durations, vocabulary, cache behaviour, and bounded corrective generation. Five voice-controller tests cover cancellation, superseding speech, pending native stop calls, remote playback, and automatic device fallback.
 - Twelve real photographs are bundled (937 KB), visually reviewed, and documented with source and licence information in `mobile/PHOTO_CREDITS.md`. Generated cooking illustrations have been removed.
 - Automated Edge interactions at a 390 × 844 touch viewport pass for photo credits, photo enlargement, a controlled generated-recipe response, mandatory helper review, a timer, a hazard acknowledgement, custom vocabulary, saved recipes, and restored cooking progress. No runtime errors occurred.
 - The captured, validated live Gemini banana-yogurt guide renders all 14 steps and its timer in the app. This UI check replays the actual response through a mocked transport to avoid extra provider usage. Navigation during a pending search remains on the chosen screen when the response arrives.
 - The earlier starter-recipe check completed all 67 steps and 10 safety gates, including ingredient lists, search, favourites, timer pause, glossary, resume, completion, larger text, and a 320-pixel viewport. That broader check preceded the SDK/photo/generation update; it is not a physical device test.
 - Natural voice uses the authenticated ElevenLabs server adapter and expo-audio playback, with automatic device speech fallback. Turning off Natural voice uses device speech only. Provider credentials are never included in the mobile bundle. Physical playback and live provider checks remain separate from controller tests.
+- Live ElevenLabs verification is pending entry of the provider API key into the ignored server configuration. A subscription alone does not configure API access.
 
 ## Live provider evidence and limits
 
