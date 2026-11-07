@@ -2,7 +2,7 @@
 
 A native cooking companion for adults with developmental disabilities, built for CommuniHacks 2026 problem #21, Parents for Community Living.
 
-**The active app is in [`mobile/`](mobile/README.md).** It runs on iPhone through Expo Go, with an iOS build configuration for later standalone distribution. The earlier browser prototype is retained in the repository root; its setup is in [the web prototype notes](docs/WEB_PROTOTYPE.md).
+**The active app is in [`mobile/`](mobile/README.md).** It supports iPhone and Android through Expo Go, with build profiles for later standalone distribution. The hosted browser preview uses the same app code. The API runs in the cloud and connects automatically; end users do not need a laptop or pairing code.
 
 ## What the phone app does
 
@@ -10,9 +10,9 @@ A native cooking companion for adults with developmental disabilities, built for
 - One action at a time, tappable explanations of cooking words, teaspoons, tablespoons, and cups.
 - Safety checks before risky actions; knife and hot-oven instructions require a trusted helper acknowledgement.
 - Read-aloud guidance, slower voice, larger instructions, screen-reader labels, and Reduced Motion support.
-- Saved favourites and resumable cooking progress stored on the device, with foreground timers while cooking.
+- A browsable recipe library, allergy labels, ingredient and equipment checklists, saved favourites, resumable progress, and foreground timers with an offline completion chime.
 - Ask Gemini for a recipe by name or ingredients. New recipes include timers, vocabulary help, safety gates, and a helper review before cooking; accepted results save on the phone.
-- ElevenLabs natural narration through the private server, with built-in device voice as an automatic fallback and an offline option.
+- ElevenLabs natural narration through the hosted API, with built-in device voice as an automatic fallback and an offline option.
 
 ## Start developing
 
@@ -23,9 +23,9 @@ npm ci
 npm start
 ```
 
-Install Expo Go on an iPhone on the same Wi-Fi and scan the terminal QR code. See [mobile setup](mobile/README.md) for pairing, troubleshooting, and Apple distribution.
+For local development, install Expo Go on an iPhone or Android on the same Wi-Fi and scan the terminal QR code. Published EAS previews load from Expo hosting instead. See [mobile setup](mobile/README.md) for troubleshooting and standalone distribution.
 
-Connected features use the dependency-free [`server/`](server/README.md). Copy `server/.env.example` to `server/.env`, configure provider credentials and a separate pairing token, then run from the repository root:
+Published connected features use the [hosted API](server/CLOUD.md), with signed app sessions and durable usage limits. For isolated server development, the local API is still available. Copy `server/.env.example` to `server/.env`, configure provider credentials and a separate local token, then run:
 
 ```sh
 node --env-file=server/.env server/index.mjs
@@ -33,7 +33,7 @@ node --env-file=server/.env server/index.mjs
 
 Recipe photos and tool references are real photographs; see [photo credits](mobile/PHOTO_CREDITS.md). AI-generated imagery is not used.
 
-Provider keys stay on the server. Never commit `.env` files or put provider keys into `EXPO_PUBLIC_*` variables. The mobile app stores its separate development pairing token in SecureStore. Production distribution needs HTTPS and per-user authentication.
+Provider keys stay on the server. Never commit `.env` files or put provider keys into `EXPO_PUBLIC_*` variables. The app stores its short-lived cloud session in SecureStore. The public demo has conservative usage caps; broad production release still needs device attestation, account controls, and partner usability review.
 
 ## Checks
 

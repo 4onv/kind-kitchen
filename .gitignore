@@ -17,6 +17,13 @@
 next-env.d.ts
 *.tsbuildinfo
 
+# Expo web preview generated during the hosted-site build
+/public/_expo/
+/public/assets/
+/public/favicon.ico
+/public/preview.html
+/public/.mobile-preview-owned.json
+
 # Test output
 /coverage/
 

@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
+import { parseConnection, type KitchenConnection } from "./connection";
 export const readState = async () => {
   try {
     return JSON.parse(
@@ -18,13 +19,45 @@ export const saveState = async (data: unknown) => {
 let webToken = "";
 export const readToken = async () =>
   Platform.OS === "web"
-    ? webToken
+    ? webToken || readWebValue("kind-kitchen-token")
     : SecureStore.getItemAsync("kind-kitchen-token");
 export async function saveToken(token: string) {
   if (Platform.OS === "web") {
     webToken = token;
+    writeWebValue("kind-kitchen-token", token);
     return;
   }
   if (token) await SecureStore.setItemAsync("kind-kitchen-token", token);
   else await SecureStore.deleteItemAsync("kind-kitchen-token");
+}
+
+function readWebValue(key: string): string | null {
+  try {
+    return typeof sessionStorage === "undefined"
+      ? null
+      : sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function writeWebValue(key: string, value: string) {
+  if (typeof sessionStorage !== "undefined") sessionStorage.setItem(key, value);
+}
+export async function readConnection(): Promise<KitchenConnection | null> {
+  try {
+    const raw =
+      Platform.OS === "web"
+        ? readWebValue("kind-kitchen-connection-v2")
+        : await SecureStore.getItemAsync("kind-kitchen-connection-v2");
+    return raw ? parseConnection(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+export async function saveConnection(connection: KitchenConnection) {
+  const valid = parseConnection(connection);
+  if (!valid) throw new Error("Invalid kitchen connection.");
+  const raw = JSON.stringify(valid);
+  if (Platform.OS === "web") writeWebValue("kind-kitchen-connection-v2", raw);
+  else await SecureStore.setItemAsync("kind-kitchen-connection-v2", raw);
 }

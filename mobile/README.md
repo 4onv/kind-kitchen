@@ -1,8 +1,8 @@
 # Kind Kitchen mobile app
 
-Native React Native + Expo app for iPhone, iPad and Android. The earlier web prototype remains in the repository root; the phone app is in `mobile/` and its private provider proxy is in `server/`.
+Native React Native + Expo app for iPhone, iPad and Android. The app is in `mobile/`; its hosted provider service is documented in `server/CLOUD.md`. A web preview uses the same app code.
 
-## Run on an iPhone today
+## Development preview
 
 1. Install the compatible Expo Go app on your phone. This project targets Expo SDK 58.
 2. Connect the phone and computer to the same Wi-Fi.
@@ -12,22 +12,22 @@ Native React Native + Expo app for iPhone, iPad and Android. The earlier web pro
 
 The recipe library, guides, favourites, saved progress, and device voice work without the API server. Device speech on iPhone may require Silent Mode to be off.
 
-## Gemini and narration
+## Automatic online connection
 
-See `../server/README.md`. Keep the Gemini API key in `server/.env`, never in the app bundle. Set `EXPO_PUBLIC_API_URL` to the computer's LAN address. Pair using the private development QR code or enter the separate pairing token in Settings > Connection settings. SecureStore keeps the token on the phone; it is never committed.
+The published app uses the HTTPS API at `/api/mobile` on the Kind Kitchen hosted site. It obtains and renews a short-lived session automatically, stored in SecureStore on the phone. No helper laptop, pairing code, provider key, or same-Wi-Fi requirement is part of the published app. `EXPO_PUBLIC_API_URL` can override the service address for developers; never put provider keys in Expo variables. Configure Gemini and ElevenLabs only as server runtime secrets. See `../server/CLOUD.md` for deployment, quotas, and session handling.
 
-Typing filters your saved library. Press the search arrow to ask Gemini for a new recipe with clear microsteps, timers, hazard checks, and vocabulary explanations. This generates a recipe from the request; it is not advertised as a search of third-party recipe websites. New AI recipes require a helper review before starting, and the server rejects malformed instructions or unsupported high-risk preparations. A provider failure is shown honestly; starter and saved recipes remain available.
+Typing filters the recipe library. Tap Find a recipe to reuse matching saved recipes immediately, or ask Gemini for a new guide with microsteps, timers, hazard checks, and vocabulary explanations. This generates a recipe; it is not a search of third-party recipe websites. New AI recipes require a helper review before cooking. The server rejects malformed or incomplete drafts. A second Gemini model can handle overload or timeout within a two-attempt, 120-second total budget. Failures stay in the search screen with retry and ready-recipe choices. Returning home clears filters and shows the full library.
 
-Natural voice sends the words being read to the private server's authenticated `/narrate` endpoint, which calls ElevenLabs. Configure `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` only in `server/.env`. Playback uses expo-audio; temporary audio is removed afterward. Failed or unconfigured narration automatically falls back to expo-speech and the phone's built-in voice. Turning off Natural voice avoids remote narration calls. STOP, navigation, and leaving the app cancel pending speech and playback. Voice mode reads steps aloud; it does not recognize spoken commands.
+Natural voice sends text through the hosted authenticated `/narrate` endpoint to ElevenLabs. `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` remain server secrets. Playback uses expo-audio with temporary-file cleanup. Failed narration falls back to the phone's voice with a visible notice. Turning off Natural voice avoids remote narration. STOP, navigation, and leaving the app cancel speech. Voice mode reads steps aloud; it does not recognize spoken commands.
 
 ## Features and limits
 
-- Four starter recipes and generated recipes saved on-device, detailed microsteps, ingredient checklists, saved meals, and resumable progress.
+- Four starter recipes and generated recipes saved on-device, a compact photo list, individual recipe pages, allergy labels, ingredient and equipment checklists, and resumable cooking progress.
 - Mandatory acknowledgement before risky instructions, with a trusted helper for knives and heat. This acknowledgement cannot verify that a helper is physically present.
 - Real bundled photographs with visible source credits and an enlarged photo view. Tool-reference images and representative food examples are labelled clearly; they are not step-demonstration videos. See PHOTO_CREDITS.md.
 - Larger instructions, slower voice, replay/stop, screen-reader labels, large touch targets, foreground countdowns, and cooking screen-awake support.
-- Timers use elapsed wall time and update after foregrounding while the app remains running. They do not send background notifications or restore after the app is closed. Food readiness must be checked by a helper.
-- Local device storage; no caregiver accounts, cloud sync, unrestricted recipe imports, or production onboarding yet.
+- Timers use elapsed wall time and play a bundled offline chime at zero. Start Timer unlocks web audio; pause, reset, dismissal, or navigation stops the chime. Keep the app open while timing: these are foreground timers, without background notifications or restoration after app closure. A timer does not establish food readiness.
+- Local recipe storage; no caregiver accounts, cloud recipe sync, or unrestricted recipe imports. The server stores hashed usage counters to limit the public demo.
 
 Partner review and usability testing with adults who have varied support needs are required before independent real-world use. Recipe photos do not establish allergy safety or safe temperatures.
 
@@ -43,4 +43,4 @@ Partner review and usability testing with adults who have varied support needs a
 
 ## Design
 
-Warm paper backgrounds, restrained sage and clay accents, clear adult language, and one action per cooking screen. The app keeps technology and provider setup out of the cooking flow; connection controls are in helper settings.
+Daylight blue and white surfaces, fine outlines, soft decorative clouds, and a restrained italic hero take inspiration from UofTHacks. Recipe instructions use plain readable type. Real photographs, compact cards, and clear adult language carry the cooking flow; provider setup stays outside the app.

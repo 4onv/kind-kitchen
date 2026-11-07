@@ -267,7 +267,37 @@ test("Gemini recipe request is structured, bounded, private, and does not claim 
   assert.match(sent.url, /models\/gemini-flash-latest:generateContent$/);
   assert.match(request.systemInstruction.parts[0].text, /one physical action/);
   assert.match(request.systemInstruction.parts[0].text, /timers whenever/);
+  const shape = request.generationConfig.responseJsonSchema.properties.recipe.properties;
+  const ids = shape.glossary.items.properties.id.enum;
+  assert.equal(ids.length, 30);
+  assert.ok(ids.every(id => /^[a-z0-9-]+$/.test(id)));
+  assert.deepEqual(shape.steps.items.properties.terms.items.enum, ids);
+  assert.match(shape.steps.items.properties.timer.description, /8 minutes = 480/);
+  assert.match(shape.steps.items.properties.safety.description, /serving hot food/);
   assert.match(result.message, /helper.*review/);
+});
+
+test("rejected pasta draft mistakes stay rejected while explicit durations and per-step helper gates pass", () => {
+  const ids = fixture();
+  ids.glossary = [{ id: "metric_cup", title: "Metric cup", description: "A measuring cup.", visual: "cup", tip: "Use the marked cup." }];
+  assert.throws(() => validateRecipePlan(ids), RecipePlanError);
+  ids.glossary[0].id = "term-1";
+  ids.steps[5].terms = ["term-1"];
+  assert.doesNotThrow(() => validateRecipePlan(ids));
+
+  const waiting = fixture();
+  waiting.steps[2] = { title: "Wait for pasta", instruction: "Wait while the pasta cooks.", visual: "heat", terms: [], timer: 480, safety: { title: "Your helper watches the pot", message: "Hot water can burn. Stay at the table. Your helper watches the pot.", helper: true } };
+  assert.throws(() => validateRecipePlan(waiting), RecipePlanError);
+  waiting.steps[2].instruction = "Wait at the table for 8 minutes while your helper watches the cooking pasta.";
+  assert.doesNotThrow(() => validateRecipePlan(waiting));
+
+  for (const instruction of ["Your helper returns the hot drained pasta to the pot.", "Your helper stirs the sauce into the hot pasta.", "Your helper serves the hot pasta into your bowl."]) {
+    const hot = fixture();
+    hot.steps[2] = { ...hot.steps[2], instruction, visual: "serve" };
+    assert.throws(() => validateRecipePlan(hot), RecipePlanError);
+    hot.steps[2].safety = { title: "Wait for your helper", message: "Hot food and the pot can burn. Stay at the table. Your helper handles the food and pot.", helper: true };
+    assert.doesNotThrow(() => validateRecipePlan(hot));
+  }
 });
 
 test("unavailable, unsuitable, and malformed provider answers are never presented as generated recipes", async () => {
@@ -363,14 +393,14 @@ test("one correction repairs an invalid guide, uses the remaining budget, and ca
     fetchImpl: async (url, options) => {
       calls++;
       requests.push(JSON.parse(options.body));
-      clock = 90_000;
+        clock = 30_000;
       return response(calls === 1 ? bad : fixture());
     },
   });
   assert.equal(corrected.provider, "gemini");
   assert.equal(corrected.recipe.steps[0].timer, 20);
   assert.equal(calls, 2);
-  assert.deepEqual(timeouts, [120_000, 30_000]);
+  assert.deepEqual(timeouts, [35_000, 90_000]);
   const repair = requests[1].contents[0].parts[0].text;
   assert.match(repair, /untrusted DATA/);
   assert.match(repair, /OWN safety object/);
@@ -413,11 +443,13 @@ test("two invalid drafts fail closed without a third provider request", async ()
   assert.equal(calls, 2);
 });
 
-test("unsupported, network, malformed, and expired responses do not trigger correction requests", async () => {
+test("unsupported, non-capacity provider errors, network, malformed, and expired responses do not trigger correction requests", async () => {
   for (const answer of [
-    () => new Response("unavailable", { status: 503 }),
+    () => new Response("bad request", { status: 400 }),
+    () => new Response("unauthorized", { status: 401 }),
+    () => new Response("missing model", { status: 404 }),
     () => {
-      throw new DOMException("timeout", "TimeoutError");
+      throw new TypeError("network unavailable");
     },
     () => Response.json({ candidates: [] }),
     () =>
@@ -470,6 +502,103 @@ test("unsupported, network, malformed, and expired responses do not trigger corr
     (e) => e.status === 503 && /taking too long/.test(e.message),
   );
   assert.equal(calls, 1);
+});
+
+test("capacity errors use the verified fallback with only the remaining shared time", async (t) => {
+  const timeouts = [];
+  t.mock.method(AbortSignal, "timeout", (ms) => {
+    timeouts.push(ms);
+    return new AbortController().signal;
+  });
+  for (const status of [429, 503]) {
+    let clock = 0;
+    const requests = [];
+    const result = await generateRecipePlan("banana", {
+      config: { GEMINI_API_KEY: "test" },
+      now: () => clock,
+      fetchImpl: async (url, options) => {
+        requests.push({ url, body: JSON.parse(options.body) });
+        clock = 30_000;
+        return requests.length === 1
+          ? new Response("busy", { status })
+          : response(fixture());
+      },
+    });
+    assert.equal(result.provider, "gemini");
+    assert.equal(requests.length, 2);
+    assert.match(requests[0].url, /gemini-flash-latest:generateContent$/);
+    assert.match(requests[1].url, /gemini-3\.5-flash-lite:generateContent$/);
+    assert.deepEqual(requests[1].body.generationConfig.thinkingConfig, { thinkingLevel: "low" });
+    assert.deepEqual(requests[1].body.contents, requests[0].body.contents);
+  }
+  assert.deepEqual(timeouts, [35_000, 90_000, 35_000, 90_000]);
+});
+
+test("capacity fallback never creates a third call, skips invalid output, and caches only success", async () => {
+  for (const second of [() => new Response("busy", { status: 503 }), () => response({ ...fixture(), steps: [] })]) {
+    let calls = 0;
+    await assert.rejects(generateRecipePlan("banana", {
+      config: { GEMINI_API_KEY: "test" },
+      fetchImpl: async () => ++calls === 1 ? new Response("busy", { status: 503 }) : second(),
+    }), (error) => [502, 503].includes(error.status));
+    assert.equal(calls, 2);
+  }
+  let calls = 0;
+  const service = createServices({
+    catalog: [], config: { GEMINI_API_KEY: "test" },
+    fetchImpl: async () => ++calls === 1 ? new Response("busy", { status: 503 }) : response(fixture()),
+  });
+  const a = await service.recipe("banana");
+  const b = await service.recipe("BANANA");
+  assert.equal(calls, 2);
+  assert.equal(a.recipe.id, b.recipe.id);
+  for (const fallback of ["", "gemini-flash-latest"]) {
+    let disabledCalls = 0;
+    await assert.rejects(generateRecipePlan("banana", {
+      config: { GEMINI_API_KEY: "test", GEMINI_RECIPE_FALLBACK_MODEL: fallback },
+      fetchImpl: async () => { disabledCalls++; return new Response("busy", { status: 503 }); },
+    }), (error) => error.status === 503);
+    assert.equal(disabledCalls, 1);
+  }
+});
+
+test("primary timeout or timed-out body reading switches to Flash-Lite within the two-attempt deadline", async (t) => {
+  for (const timeoutDuringBody of [false, true]) {
+    let clock = 0;
+    const calls = [], timeouts = [];
+    const mock = t.mock.method(AbortSignal, "timeout", ms => {
+      timeouts.push(ms);
+      const controller = new AbortController();
+      if (timeouts.length === 1) controller.abort(new DOMException("Expired", "TimeoutError"));
+      return controller.signal;
+    });
+    const result = await generateRecipePlan("banana", {
+      config: { GEMINI_API_KEY: "test" }, now: () => clock,
+      fetchImpl: async url => {
+        calls.push(url);
+        if (calls.length === 1) {
+          clock = 35_000;
+          if (!timeoutDuringBody) throw new DOMException("Expired", "TimeoutError");
+          return new Response(new ReadableStream({ start(controller) { controller.error(new DOMException("Aborted body", "AbortError")); } }));
+        }
+        return response(fixture());
+      },
+    });
+    assert.equal(result.provider, "gemini");
+    assert.equal(calls.length, 2);
+    assert.match(calls[1], /gemini-3\.5-flash-lite:generateContent$/);
+    assert.deepEqual(timeouts, [35_000, 85_000]);
+    mock.mock.restore();
+  }
+});
+
+test("explicit legacy Flash overrides use a compatible thinking budget", async () => {
+  let request;
+  await generateRecipePlan("banana", {
+    config: { GEMINI_API_KEY: "test", GEMINI_RECIPE_MODEL: "gemini-2.5-flash-lite" },
+    fetchImpl: async (_url, options) => { request = JSON.parse(options.body); return response(fixture()); },
+  });
+  assert.deepEqual(request.generationConfig.thinkingConfig, { thinkingBudget: 0 });
 });
 
 test("authenticated HTTP recipe endpoint returns new guides, validates requests, and bounds generation calls", async (t) => {

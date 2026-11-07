@@ -18,29 +18,54 @@ import {
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
+import KitchenHero from "./src/KitchenHero";
+import RecipeCard from "./src/RecipeCard";
+import {
+  HOSTED_API,
+  connectToCloud,
+  type CloudConnection,
+} from "./src/cloudConnection";
 import { useKeepAwake } from "expo-keep-awake";
 import VisualGuide from "./src/VisualGuide";
 import MealArt from "./src/MealArt";
 import rawRecipes from "./src/recipes.json";
 import rawTerms from "./src/terms.json";
 import type { Recipe, Term } from "./src/types";
-import { readState, saveState, readToken, saveToken } from "./src/storage";
+import {
+  readState,
+  saveState,
+  readConnection,
+  saveConnection,
+} from "./src/storage";
 import { speak, stop } from "./src/voice";
+import {
+  prepareTimerSound,
+  playTimerSound,
+  stopTimerSound,
+  disposeTimerSound,
+} from "./src/timerSound";
 import { parseGeneratedRecipe } from "./src/generatedRecipes";
 import PhotoCreditsModal from "./src/PhotoCreditsModal";
 import { fetchWithTimeout } from "./src/network";
+import {
+  recipeMatches,
+  type ConnectionState,
+  type KitchenConnection,
+} from "./src/connection";
+import RecipeSearch from "./src/RecipeSearch";
+const SERVICE_BASE = process.env.EXPO_PUBLIC_API_URL || HOSTED_API;
 
 const builtinRecipes = rawRecipes as Recipe[],
   builtinTerms = rawTerms as Term[];
 type Tab = "discover" | "saved" | "learn" | "settings";
 type Screen = "home" | "detail" | "cook" | "done";
 const C = {
-  bg: "#FAF8F3",
-  ink: "#293D33",
-  green: "#365D46",
-  muted: "#657264",
-  line: "#E3E5DB",
-  sage: "#E9EFDF",
+  bg: "#F7FAFE",
+  ink: "#243D56",
+  green: "#315E83",
+  muted: "#536C80",
+  line: "#CCDDEA",
+  sage: "#DFEDF8",
   orange: "#AD5935",
   peach: "#FAEBDD",
 };
@@ -153,9 +178,7 @@ function Kitchen() {
     [slow, setSlow] = useState(true),
     [naturalVoice, setNaturalVoice] = useState(true),
     [large, setLarge] = useState(false),
-    [base, setBase] = useState(process.env.EXPO_PUBLIC_API_URL || ""),
-    [token, setToken] = useState(""),
-    [savedConnection, setSavedConnection] = useState(false),
+    [service, setService] = useState<CloudConnection | null>(null),
     [speaking, setSpeaking] = useState(false),
     [notice, setNotice] = useState(""),
     [term, setTerm] = useState<Term | null>(null),
@@ -166,8 +189,20 @@ function Kitchen() {
     [deadline, setDeadline] = useState<number | null>(null),
     [searching, setSearching] = useState(false),
     [ranked, setRanked] = useState<string[] | null>(null),
-    [loaded, setLoaded] = useState(false),
-    [showConnection, setShowConnection] = useState(false);
+    [loaded, setLoaded] = useState(false);
+  const [connectionStatus, setConnectionStatus] =
+      useState<ConnectionState>("checking"),
+    [elapsed, setElapsed] = useState(0),
+    [searchError, setSearchError] = useState<{
+      title: string;
+      message: string;
+      retryable: boolean;
+    } | null>(null);
+  const connectionEpoch = useRef(0),
+    sessionAbort = useRef<AbortController | null>(null),
+    connectionRef = useRef<KitchenConnection | null>(null),
+    cloudRef = useRef<CloudConnection | null>(null),
+    sessionFlight = useRef<Promise<CloudConnection | null> | null>(null);
   const voiceEpoch = useRef(0),
     scroll = useRef<React.ComponentRef<typeof ScrollView>>(null),
     searchEpoch = useRef(0),
@@ -202,7 +237,6 @@ function Kitchen() {
         setSlow(s.slow !== false);
         setVoice(s.voice === true);
         setNaturalVoice(s.naturalVoice !== false);
-        if (typeof s.base === "string") setBase(s.base);
         if (
           s.resume &&
           restoredRecipes.some(
@@ -215,43 +249,62 @@ function Kitchen() {
         )
           setResume(s.resume);
       }
-      setToken((await readToken().catch(() => null)) || "");
-      await pairFromUrl(
-        (await Linking.getInitialURL()) || "",
-        typeof s?.base === "string" ? s.base : base,
-      );
+      connectionRef.current = await readConnection();
       setLoaded(true);
+      void ensureConnection();
     })();
     return () => {
       stopVoice();
+      disposeTimerSound();
       searchAbort.current?.abort();
+      sessionAbort.current?.abort();
+      connectionEpoch.current++;
     };
   }, []);
-  useEffect(() => {
-    const listener = Linking.addEventListener("url", (event) => {
-      void pairFromUrl(event.url, base);
-    });
-    return () => listener.remove();
-  }, [base]);
-  async function pairFromUrl(link: string, serverBase: string) {
-    try {
-      const parsed = new URL(link),
-        server = new URL(serverBase);
-      const pairing = parsed.searchParams.get("pair");
-      if (
-        !["exp:", "exps:", "kindkitchen:"].includes(parsed.protocol) ||
-        parsed.hostname !== server.hostname ||
-        !pairing ||
-        !/^[a-zA-Z0-9_-]{24,160}$/.test(pairing)
-      )
-        return;
-      await saveToken(pairing);
-      setToken(pairing);
-      setSavedConnection(true);
-      setNotice("Recipe search is connected. Type a meal to begin.");
-    } catch {
-      /* A normal app link or unavailable keychain does not prevent offline cooking. */
-    }
+
+  async function ensureConnection(
+    force = false,
+  ): Promise<CloudConnection | null> {
+    if (
+      !force &&
+      cloudRef.current &&
+      cloudRef.current.expiresAt > Date.now() + 60000
+    )
+      return cloudRef.current;
+    if (sessionFlight.current) return sessionFlight.current;
+    const operation = ++connectionEpoch.current;
+    const controller = new AbortController();
+    sessionAbort.current = controller;
+    setConnectionStatus("checking");
+    const flight = (async () => {
+      try {
+        const connected = await connectToCloud(
+          SERVICE_BASE,
+          connectionRef.current,
+          controller.signal,
+        );
+        if (operation !== connectionEpoch.current) return null;
+        connectionRef.current = connected;
+        cloudRef.current = connected;
+        // A storage failure should not prevent cooking during this session.
+        await saveConnection(connected).catch(() => undefined);
+        if (operation !== connectionEpoch.current) return null;
+        setService(connected);
+        setConnectionStatus("ready");
+        return connected;
+      } catch {
+        if (operation === connectionEpoch.current)
+          setConnectionStatus("offline");
+        return null;
+      } finally {
+        if (operation === connectionEpoch.current) sessionFlight.current = null;
+      }
+    })();
+    sessionFlight.current = flight;
+    return flight;
+  }
+  function retryConnection() {
+    void ensureConnection(true);
   }
   useEffect(() => {
     if (loaded)
@@ -262,7 +315,6 @@ function Kitchen() {
         slow,
         voice,
         naturalVoice,
-        base,
         resume,
         customRecipes,
       });
@@ -273,13 +325,13 @@ function Kitchen() {
     slow,
     voice,
     naturalVoice,
-    base,
     resume,
     customRecipes,
     loaded,
   ]);
   useEffect(() => {
     setSafetyReady(false);
+    stopTimerSound();
     setSafetyAccepted(null);
     setDeadline(null);
     setRemaining(current.timer || 0);
@@ -307,8 +359,8 @@ function Kitchen() {
       if (n === 0) {
         setDeadline(null);
         setNotice("Timer finished. Check the instruction before continuing.");
+        void playTimerSound();
         AccessibilityInfo.announceForAccessibility("Timer finished");
-        if (voice) void narrate("Your timer has finished.");
       }
     };
     tick();
@@ -318,6 +370,7 @@ function Kitchen() {
   useEffect(() => {
     const s = AppState.addEventListener("change", (state) => {
       if (state !== "active") stopVoice();
+      else void ensureConnection();
     });
     return () => s.remove();
   }, []);
@@ -330,9 +383,11 @@ function Kitchen() {
     stopVoice();
     const epoch = voiceEpoch.current;
     setSpeaking(true);
+    const connected = naturalVoice ? await ensureConnection() : null;
+    if (epoch !== voiceEpoch.current) return;
     await speak(text, {
-      base,
-      token,
+      base: connected?.base || "",
+      token: connected?.token || "",
       enabled: naturalVoice,
       slow,
       onDone: () => {
@@ -347,6 +402,10 @@ function Kitchen() {
   function navigate(t: Tab) {
     abandonSearch();
     stopVoice();
+    setQuery("");
+    setRanked(null);
+    setCategory("All");
+    setSearchError(null);
     setTab(t);
     setScreen("home");
     setNotice("");
@@ -368,20 +427,61 @@ function Kitchen() {
         : [...a, recipe.id],
     );
   }
-  async function search() {
+  useEffect(() => {
+    if (!searching) return;
+    const started = Date.now();
+    setElapsed(0);
+    const interval = setInterval(
+      () => setElapsed(Math.floor((Date.now() - started) / 1000)),
+      1000,
+    );
+    return () => clearInterval(interval);
+  }, [searching]);
+
+  function changeQuery(value: string) {
+    abandonSearch();
+    setQuery(value);
+    setRanked(null);
+    setSearchError(null);
+  }
+  function showLibrary() {
+    abandonSearch();
+    setTab("discover");
+    setQuery("");
+    setCategory("All");
+    setRanked(null);
+    setSearchError(null);
+  }
+  async function search(requested?: string, connected?: KitchenConnection) {
     Keyboard.dismiss();
-    const input = query.trim();
+    const input = (requested ?? query).trim();
+
     if (input.length < 3) {
-      setNotice("Type the meal you would like, such as tomato pasta.");
+      setSearchError({
+        title: "What would you like to make?",
+        message: "Type a meal or ingredient, such as tomato pasta.",
+        retryable: false,
+      });
       return;
     }
-    if (!base || !token) {
-      setTab("settings");
-      setScreen("home");
-      setShowConnection(true);
-      setNotice(
-        "Ask your helper to connect recipe search below. Your saved recipes are still available.",
-      );
+    setQuery(input);
+    setSearchError(null);
+    setNotice("");
+    const readyRecipes = recipes.filter((r) =>
+      recipeMatches(input, [
+        r.title,
+        ...r.tags,
+        ...r.ingredients.map((i) => i.name),
+      ]),
+    );
+    if (readyRecipes.length) {
+      setCategory("All");
+      setRanked(readyRecipes.map((r) => r.id));
+      if (readyRecipes.length === 1) open(readyRecipes[0]);
+      else
+        setNotice(
+          `Found ${readyRecipes.length} ready recipes. Choose one below.`,
+        );
       return;
     }
     searchAbort.current?.abort();
@@ -389,17 +489,20 @@ function Kitchen() {
     searchAbort.current = request;
     const epoch = ++searchEpoch.current;
     setSearching(true);
-    setNotice(
-      "Gemini is writing small, clear steps. This may take a minute or two.",
+    AccessibilityInfo.announceForAccessibility(
+      "Writing your cooking guide. You can cancel while you wait.",
     );
     try {
+      const active = connected || (await ensureConnection());
+      if (epoch !== searchEpoch.current) return;
+      if (!active) throw new Error("Connection unavailable");
       const response = await fetchWithTimeout(
-        base.replace(/\/$/, "") + "/recipe",
+        active.base.replace(/\/$/, "") + "/recipe",
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: "Bearer " + token,
+            Authorization: "Bearer " + active.token,
           },
           body: JSON.stringify({ query: input }),
           signal: request.signal,
@@ -408,14 +511,37 @@ function Kitchen() {
       );
       const body = await response.json();
       if (epoch !== searchEpoch.current) return;
-      if (response.status === 401 || response.status === 403)
-        throw Error("Ask your helper to reconnect recipe search in Settings.");
-      if (!response.ok)
-        throw Error(
-          typeof body.error === "string"
-            ? body.error
-            : "Recipe search is unavailable. Try a saved recipe for now.",
-        );
+      if (response.status === 401 || response.status === 403) {
+        cloudRef.current = null;
+        setConnectionStatus("offline");
+        setSearchError({
+          title: "Let’s try that again",
+          message:
+            "Your online session needs refreshing. Tap Try again. Your meal will stay here.",
+          retryable: true,
+        });
+        return;
+      }
+      if (!response.ok) {
+        setSearchError({
+          title:
+            response.status === 422
+              ? "Let’s choose a simpler meal"
+              : response.status === 502
+                ? "This guide needs another check"
+                : response.status === 429
+                  ? "Let’s take a short pause"
+                  : "The recipe maker is busy",
+          message:
+            response.status === 503
+              ? "It could not make your guide right now. Try again in a moment, or choose a ready-to-cook recipe below."
+              : typeof body.error === "string"
+                ? body.error
+                : "Please try again, or choose a recipe already in your kitchen.",
+          retryable: response.status !== 422,
+        });
+        return;
+      }
       const next = parseGeneratedRecipe(body.recipe);
       if (!next)
         throw Error(
@@ -428,19 +554,28 @@ function Kitchen() {
       setStep(0);
       setReady([]);
       setHelperChecked(false);
+      setConnectionStatus("ready");
       setScreen("detail");
       setNotice(
         "Gemini made a new recipe. Review it with your trusted helper before cooking.",
       );
     } catch (error) {
-      if (epoch === searchEpoch.current)
-        setNotice(
-          error instanceof TypeError
-            ? "I could not reach recipe search. Check Wi-Fi, or choose a saved recipe."
-            : error instanceof Error && error.name !== "AbortError"
-              ? error.message
-              : "Recipe search took too long. Please try again later or choose a saved recipe.",
-        );
+      if (epoch === searchEpoch.current) {
+        if (error instanceof TypeError) setConnectionStatus("offline");
+        setSearchError({
+          title:
+            error instanceof TypeError
+              ? "Your kitchen is out of reach"
+              : "This is taking longer than expected",
+          message:
+            error instanceof TypeError
+              ? "Keep this phone and the computer on the same Wi-Fi. Your ready recipes still work."
+              : error instanceof Error && error.name !== "AbortError"
+                ? error.message
+                : "Your meal is still in the search box. Try again, or choose a ready recipe.",
+          retryable: true,
+        });
+      }
     } finally {
       if (epoch === searchEpoch.current) setSearching(false);
     }
@@ -462,15 +597,12 @@ function Kitchen() {
         (!query.trim() ||
           (ranked
             ? ranked.includes(r.id)
-            : [
+            : recipeMatches(query, [
                 r.title,
                 r.description,
                 ...r.tags,
                 ...r.ingredients.map((i) => i.name),
-              ]
-                .join(" ")
-                .toLowerCase()
-                .includes(query.toLowerCase()))),
+              ]))),
     )
     .sort((a, b) => (ranked ? ranked.indexOf(a.id) - ranked.indexOf(b.id) : 0));
   return (
@@ -484,11 +616,11 @@ function Kitchen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Go to my kitchen"
+            style={{ minHeight: 44, justifyContent: "center" }}
             onPress={() => navigate("discover")}
           >
             <Text style={styles.logo}>
               kind<Text style={{ fontWeight: "400" }}>kitchen</Text>
-              <Text style={{ color: "#82986F" }}> ✳</Text>
             </Text>
           </Pressable>
           <Pressable
@@ -513,7 +645,10 @@ function Kitchen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`${notice} Dismiss`}
-            onPress={() => setNotice("")}
+            onPress={() => {
+              stopTimerSound();
+              setNotice("");
+            }}
             style={styles.notice}
           >
             <Text style={styles.small}>{notice} ×</Text>
@@ -527,62 +662,23 @@ function Kitchen() {
         >
           {screen === "home" && (tab === "discover" || tab === "saved") && (
             <>
-              <Text style={styles.eyebrow}>
-                {tab === "saved"
-                  ? "YOUR FAMILIAR FAVOURITES"
-                  : "A LITTLE HELP. YOUR OWN WAY."}
-              </Text>
-              <Text accessibilityRole="header" style={styles.title}>
-                {tab === "saved"
-                  ? "Made for another day."
-                  : "What would you\nlike to make?"}
-              </Text>
-              <Text style={styles.subtitle}>
-                Good food. Small steps. Your pace.
-              </Text>
-              <View style={styles.search}>
-                <TextInput
-                  accessibilityLabel="Search recipes or ingredients"
-                  style={styles.searchInput}
-                  placeholder="What would you like to cook?"
-                  maxLength={180}
-                  placeholderTextColor="#707B70"
-                  value={query}
-                  onChangeText={(v) => {
-                    searchAbort.current?.abort();
-                    setQuery(v);
-                    setRanked(null);
-                    searchEpoch.current++;
-                    setSearching(false);
-                  }}
-                  onSubmitEditing={search}
-                  returnKeyType="search"
-                />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Find a recipe with Gemini"
-                  onPress={search}
-                  style={styles.searchGo}
-                >
-                  {searching ? (
-                    <ActivityIndicator color="white" />
-                  ) : (
-                    <Text style={{ color: "white", fontSize: 24 }}>→</Text>
-                  )}
-                </Pressable>
-              </View>
-              <Text style={styles.small}>
-                Type a meal, then tap the arrow. Gemini will write small cooking
-                steps.
-              </Text>
-              {searching && (
-                <Button
-                  large={large}
-                  label="Cancel recipe search"
-                  secondary
-                  onPress={cancelSearch}
-                />
-              )}
+              <KitchenHero saved={tab === "saved"} />
+              <RecipeSearch
+                query={query}
+                onChangeQuery={changeQuery}
+                onSearch={(value) => {
+                  void search(value);
+                }}
+                onCancel={cancelSearch}
+                busy={searching}
+                elapsed={elapsed}
+                connection={connectionStatus}
+                onConnect={retryConnection}
+                error={searchError}
+                onClearError={() => setSearchError(null)}
+                onShowLibrary={showLibrary}
+                large={large}
+              />
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -628,49 +724,34 @@ function Kitchen() {
                   </Text>
                 </Pressable>
               )}
-              {matches.map((r, i) => (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${r.title}. ${r.minutes} minutes. ${r.steps.length} steps. Open recipe.`}
+              <Text accessibilityRole="header" style={styles.libraryTitle}>
+                {tab === "saved"
+                  ? "Saved recipes"
+                  : query
+                    ? "Recipes for you"
+                    : "Ready when you are"}{" "}
+                <Text style={styles.small}>({matches.length})</Text>
+              </Text>
+              {matches.map((r) => (
+                <RecipeCard
                   key={r.id}
+                  recipe={r}
+                  saved={favorites.includes(r.id)}
                   onPress={() => open(r)}
-                  style={styles.recipeCard}
-                >
-                  <View style={[styles.mealArt, { backgroundColor: r.color }]}>
-                    <MealArt recipeId={r.id} size={250} />
-                    <View style={styles.mealLabel}>
-                      <Text style={styles.eyebrow}>
-                        {r.category.toUpperCase()}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.cardBody}>
-                    <View style={styles.row}>
-                      <Text style={[styles.cardTitle, { flex: 1 }]}>
-                        {r.title}
-                      </Text>
-                      <Text style={{ fontSize: 23, color: C.green }}>
-                        {favorites.includes(r.id) ? "♥" : "↗"}
-                      </Text>
-                    </View>
-                    <Text style={[styles.small, { marginTop: 8 }]}>
-                      {r.minutes} min · {r.steps.length} small steps ·{" "}
-                      {r.servings} serving{r.servings > 1 ? "s" : ""}
-                    </Text>
-                  </View>
-                </Pressable>
+                  large={large}
+                />
               ))}
               {!matches.length && (
                 <View style={styles.empty}>
                   <Text style={styles.cardTitle}>
                     {tab === "saved"
                       ? "Your favourites will live here."
-                      : "No matching recipes yet."}
+                      : "No ready recipe matches yet."}
                   </Text>
                   <Text style={styles.body}>
                     {tab === "saved"
                       ? "Open a recipe and tap Save."
-                      : "Tap the search arrow to ask Gemini for a new recipe, or choose a saved recipe."}
+                      : "Tap Find a recipe to make a new cooking guide, or choose a ready recipe."}
                   </Text>
                   <Button
                     large={large}
@@ -711,7 +792,7 @@ function Kitchen() {
                 <MealArt recipeId={recipe.id} size={275} />
               </View>
               <View style={[styles.row, { marginTop: 22 }]}>
-                <Text style={[styles.title, { flex: 1, fontSize: 32 }]}>
+                <Text accessibilityRole="header" style={[styles.title, { flex: 1, fontSize: 32 }]}>
                   {recipe.title}
                 </Text>
                 <Pressable
@@ -738,19 +819,20 @@ function Kitchen() {
                 speaking={speaking}
                 onRead={narrate}
                 onStop={stopVoice}
-                text={`${recipe.title}. ${recipe.description}. Before starting, check ingredient labels. Contains ${recipe.allergens.join(", ")}.`}
+                text={`${recipe.title}. ${recipe.description}. Check every ingredient label. ${recipe.allergens.length ? "Contains " + recipe.allergens.join(", ") : "Allergy information is not complete."}. You need: ${recipe.ingredients.map(i => i.amount + " " + i.name).join(". ")}. Tools: ${recipe.tools.join(". ")}.`}
               />
               <View style={styles.safetyNote}>
                 <Text style={styles.safetyTitle}>Before you start</Text>
                 <Text style={txt}>
                   Check every ingredient label. Contains:{" "}
-                  {recipe.allergens.join(", ")}. If an ingredient is unsafe for
+                  {recipe.allergens.length ? recipe.allergens.join(", ") : "check all packages; this list may be incomplete"}. If an ingredient is unsafe for
                   you, choose a different recipe or ask your helper.
                 </Text>
               </View>
               <Text accessibilityRole="header" style={styles.sectionTitle}>
-                Gather your ingredients
+                Everything you need
               </Text>
+              <Text style={styles.cardTitle}>Ingredients</Text>
               <Text style={styles.small}>Tap each one when you have it.</Text>
               {recipe.ingredients.map((i) => (
                 <Pressable
@@ -782,8 +864,37 @@ function Kitchen() {
                   </Text>
                 </Pressable>
               ))}
-              <Text style={styles.sectionTitle}>You will also need</Text>
-              <Text style={txt}>{recipe.tools.join(" • ")}</Text>
+              <Text accessibilityRole="header" style={styles.sectionTitle}>
+                Tools and equipment
+              </Text>
+              <Text style={styles.small}>Tap each one when it is ready.</Text>
+              {recipe.tools.map((tool, index) => {
+                const id = `tool-${index}`;
+                return (
+                  <Pressable
+                    key={id}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: ready.includes(id) }}
+                    aria-checked={ready.includes(id)}
+                    onPress={() =>
+                      setReady((items) =>
+                        items.includes(id)
+                          ? items.filter((item) => item !== id)
+                          : [...items, id],
+                      )
+                    }
+                    style={[
+                      styles.ingredient,
+                      ready.includes(id) && { backgroundColor: C.sage },
+                    ]}
+                  >
+                    <Text style={styles.check}>
+                      {ready.includes(id) ? "✓" : "○"}
+                    </Text>
+                    <Text style={[styles.body, { flex: 1 }]}>{tool}</Text>
+                  </Pressable>
+                );
+              })}
               {recipe.origin === "gemini" && (
                 <View style={styles.safetyNote}>
                   <Text accessibilityRole="header" style={styles.safetyTitle}>
@@ -988,8 +1099,11 @@ function Kitchen() {
                           }
                           secondary
                           onPress={() => {
-                            if (deadline) setDeadline(null);
-                            else {
+                            if (deadline) {
+                              stopTimerSound();
+                              setDeadline(null);
+                            } else {
+                              void prepareTimerSound();
                               const n = remaining || current.timer || 20;
                               setRemaining(n);
                               setDeadline(Date.now() + n * 1000);
@@ -1000,6 +1114,7 @@ function Kitchen() {
                           accessibilityRole="button"
                           accessibilityLabel="Reset timer"
                           onPress={() => {
+                            stopTimerSound();
                             setDeadline(null);
                             setRemaining(current.timer || 0);
                           }}
@@ -1086,7 +1201,9 @@ function Kitchen() {
           {screen === "home" && tab === "learn" && (
             <>
               <Text style={styles.eyebrow}>SMALL WORDS, MADE SIMPLE</Text>
-              <Text style={styles.title}>A little kitchen\nknow-how.</Text>
+              <Text accessibilityRole="header" style={styles.title}>
+                {"A little kitchen\nknow-how."}
+              </Text>
               <Text style={styles.subtitle}>
                 Tap a picture. Hear an explanation. Try it together.
               </Text>
@@ -1112,7 +1229,31 @@ function Kitchen() {
           {screen === "home" && tab === "settings" && (
             <>
               <Text style={styles.eyebrow}>YOUR KITCHEN, YOUR WAY</Text>
-              <Text style={styles.title}>Make yourself\ncomfortable.</Text>
+              <Text accessibilityRole="header" style={styles.title}>
+                {"Make yourself\ncomfortable."}
+              </Text>
+              <View style={styles.connectionCard}>
+                <Text style={styles.cardTitle}>Your kitchen</Text>
+                <Text style={styles.small}>
+                  {connectionStatus === "ready"
+                    ? service?.naturalVoice
+                      ? "Online. Your natural voice is ready."
+                      : "Online. Recipe search is ready."
+                    : connectionStatus === "checking"
+                      ? "Checking your connection…"
+                      : "You can still use your saved recipes. Check your internet connection to make new ones."}
+                </Text>
+                <Button
+                  label={
+                    connectionStatus === "ready"
+                      ? "Check connection"
+                      : "Try connecting again"
+                  }
+                  onPress={retryConnection}
+                  secondary
+                  large={large}
+                />
+              </View>
               {[
                 {
                   name: "Voice mode",
@@ -1131,7 +1272,7 @@ function Kitchen() {
                 },
                 {
                   name: "Natural voice",
-                  hint: "Use ElevenLabs when connected. Your phone’s voice works offline.",
+                  hint: "A warm, natural voice from ElevenLabs. Needs internet.",
                   value: naturalVoice,
                   set: (v: boolean) => {
                     stopVoice();
@@ -1165,18 +1306,17 @@ function Kitchen() {
                 text="Welcome to your kitchen. We will take this one step at a time."
               />
               <Text style={styles.caption}>
-                Natural voice uses ElevenLabs through your kitchen connection.
-                If it is unavailable, your phone reads the words instead. Turn
-                off Silent Mode on iPhone so the phone voice can be heard.
+                Natural voice uses ElevenLabs when you are online. If it is
+                unavailable, your phone reads the words instead. Turn off Silent
+                Mode on iPhone so the phone voice can be heard.
               </Text>
               <View style={styles.note}>
                 <Text style={styles.cardTitle}>Your privacy matters.</Text>
                 <Text style={styles.body}>
-                  Recipes, favourites, and progress stay on this device.
-                  Connected recipe search sends your request to Gemini through
-                  the private server. Natural voice sends the words being read
-                  to ElevenLabs through that server. Turn it off to use only
-                  your phone’s voice.
+                  Recipes, favourites, and progress stay on this device. New
+                  recipe requests go to Gemini through our online service.
+                  Natural voice sends the words being read to ElevenLabs. Turn
+                  it off to use only your phone’s voice.
                 </Text>
               </View>
               <Button
@@ -1185,77 +1325,6 @@ function Kitchen() {
                 secondary
                 onPress={() => setShowCredits(true)}
               />
-              <Button
-                large={large}
-                label={
-                  showConnection
-                    ? "Hide connection settings"
-                    : "Connection settings for my helper"
-                }
-                secondary
-                onPress={() => setShowConnection(!showConnection)}
-              />
-              {showConnection && (
-                <View style={styles.connection}>
-                  <Text style={styles.sectionTitle}>Connect your kitchen</Text>
-                  <Text style={styles.small}>
-                    Use the server address and pairing token provided by your
-                    developer. Provider API keys never belong here.
-                  </Text>
-                  <Text style={styles.inputLabel}>Server address</Text>
-                  <TextInput
-                    accessibilityLabel="Server address"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    style={styles.input}
-                    placeholder="http://192.168.x.x:8787"
-                    value={base}
-                    onChangeText={(v) => {
-                      setBase(v);
-                      setSavedConnection(false);
-                    }}
-                  />
-                  <Text style={styles.inputLabel}>Pairing token</Text>
-                  <TextInput
-                    accessibilityLabel="Pairing token"
-                    secureTextEntry
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    style={styles.input}
-                    value={token}
-                    onChangeText={(v) => {
-                      setToken(v);
-                      setSavedConnection(false);
-                    }}
-                  />
-                  <Button
-                    large={large}
-                    label={
-                      savedConnection ? "Connection saved ✓" : "Save connection"
-                    }
-                    onPress={() => {
-                      if (base && !/^https?:\/\/[^\s]+$/.test(base)) {
-                        setNotice(
-                          "Use a full http:// or https:// server address.",
-                        );
-                        return;
-                      }
-                      void saveToken(token)
-                        .then(() => {
-                          setSavedConnection(true);
-                          setNotice(
-                            "Connection saved. Search or read a step to try it.",
-                          );
-                        })
-                        .catch(() =>
-                          setNotice(
-                            "Could not save the pairing token. Please try again.",
-                          ),
-                        );
-                    }}
-                  />
-                </View>
-              )}
               <Text style={styles.caption}>
                 Kind Kitchen · CommuniHacks 2026. Development prototype. Ask
                 your support team to review recipes and techniques before
@@ -1278,6 +1347,7 @@ function Kitchen() {
                 <Pressable
                   key={t.id}
                   accessibilityRole="tab"
+                  accessibilityLabel={t.label}
                   accessibilityState={{ selected: tab === t.id }}
                   aria-selected={tab === t.id}
                   onPress={() => navigate(t.id)}
@@ -1368,15 +1438,28 @@ function Kitchen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: C.bg },
   header: {
-    paddingHorizontal: 24,
-    paddingVertical: 18,
+    paddingHorizontal: 20,
+    paddingVertical: 15,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     borderBottomWidth: 1,
     borderColor: C.line,
   },
-  logo: { fontSize: 25, fontWeight: "800", letterSpacing: -1.2, color: C.ink },
+  logo: { fontSize: 25, fontWeight: "700", letterSpacing: -1.4, color: C.ink },
+  libraryTitle: {
+    fontSize: 24,
+    fontWeight: "600",
+    letterSpacing: -0.6,
+    color: C.ink,
+    marginBottom: 8,
+  },
+  libraryHint: {
+    fontSize: 15,
+    lineHeight: 23,
+    color: C.muted,
+    marginBottom: 22,
+  },
   voiceToggle: {
     paddingVertical: 12,
     paddingHorizontal: 14,
@@ -1384,7 +1467,7 @@ const styles = StyleSheet.create({
     backgroundColor: C.sage,
   },
   content: {
-    padding: 24,
+    padding: 20,
     paddingBottom: 40,
     width: "100%",
     maxWidth: 680,
@@ -1394,7 +1477,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 1.5,
     fontWeight: "700",
-    color: "#708160",
+    color: "#4D718C",
     marginBottom: 10,
   },
   title: {
@@ -1438,7 +1521,7 @@ const styles = StyleSheet.create({
   },
   buttonText: { fontSize: 18, fontWeight: "600", color: "white" },
   secondary: {
-    backgroundColor: "#F0F2E9",
+    backgroundColor: "#EAF2F9",
     borderWidth: 1,
     borderColor: C.line,
   },
@@ -1448,7 +1531,7 @@ const styles = StyleSheet.create({
     gap: 10,
     borderWidth: 1,
     borderColor: "#DAE0D3",
-    backgroundColor: "#FFFEFA",
+    backgroundColor: "#FFFFFF",
     borderRadius: 18,
     padding: 6,
     marginTop: 12,
@@ -1472,7 +1555,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 13,
     borderRadius: 25,
-    backgroundColor: "#EEEEE6",
+    backgroundColor: "#ECF3F9",
     marginRight: 8,
   },
   chipActive: { backgroundColor: C.green },
@@ -1481,7 +1564,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.line,
     overflow: "hidden",
-    backgroundColor: "#FFFEFA",
+    backgroundColor: "#FFFFFF",
     marginBottom: 20,
   },
   mealArt: { height: 185, alignItems: "center", justifyContent: "center" },
@@ -1513,7 +1596,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   note: {
-    backgroundColor: "#EFF1E6",
+    backgroundColor: "#EAF2F9",
     borderRadius: 20,
     padding: 23,
     marginVertical: 18,
@@ -1576,7 +1659,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     borderColor: C.line,
-    backgroundColor: "#FFFEFA",
+    backgroundColor: "#FFFFFF",
     marginTop: 10,
     minHeight: 76,
   },
@@ -1584,13 +1667,13 @@ const styles = StyleSheet.create({
   progress: {
     height: 6,
     borderRadius: 4,
-    backgroundColor: "#DFE5D7",
+    backgroundColor: "#D4E4F0",
     marginBottom: 28,
     marginTop: 12,
   },
-  progressFill: { height: 6, borderRadius: 4, backgroundColor: "#7B946B" },
+  progressFill: { height: 6, borderRadius: 4, backgroundColor: "#628FAF" },
   guide: {
-    backgroundColor: "#EEF1E5",
+    backgroundColor: "#EAF2F9",
     borderRadius: 25,
     alignItems: "center",
     justifyContent: "center",
@@ -1621,7 +1704,7 @@ const styles = StyleSheet.create({
   },
   term: {
     borderBottomWidth: 1,
-    borderColor: "#7B946B",
+    borderColor: "#628FAF",
     padding: 12,
     minHeight: 48,
   },
@@ -1645,7 +1728,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 15,
     alignItems: "center",
-    backgroundColor: "#FFFEFA",
+    backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: C.line,
     borderRadius: 20,
@@ -1670,6 +1753,15 @@ const styles = StyleSheet.create({
     borderColor: C.line,
   },
   connection: { paddingTop: 10 },
+  connectionCard: {
+    backgroundColor: "#FFFFFF",
+    borderColor: C.line,
+    borderWidth: 1,
+    padding: 18,
+    borderRadius: 20,
+    marginTop: 22,
+    gap: 8,
+  },
   inputLabel: { fontSize: 15, color: C.ink, marginTop: 20, marginBottom: 8 },
   input: {
     borderWidth: 1,
@@ -1682,7 +1774,7 @@ const styles = StyleSheet.create({
     minHeight: 55,
   },
   tabs: {
-    backgroundColor: "#FFFEFA",
+    backgroundColor: "#FFFFFF",
     borderTopWidth: 1,
     borderColor: C.line,
     paddingHorizontal: 12,

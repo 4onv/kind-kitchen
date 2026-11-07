@@ -21,7 +21,10 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "ca.kindkitchen.app"
+      "package": "ca.kindkitchen.app",
+      "permissions": [
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -40,6 +43,18 @@
           "enableBackgroundRecording": false
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "df0590e2-a54b-47cb-afe1-04896a236717"
+      }
+    },
+    "owner": "4onv",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/df0590e2-a54b-47cb-afe1-04896a236717"
+    }
   }
 }

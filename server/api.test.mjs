@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { authorized, validateCatalog, localSearch, createServices, createApi } from './api.mjs';
+import { authorized, validateCatalog, localSearch, createServices, createApi, createPairingLimiter } from './api.mjs';
 
 const catalog = [
   { id: 'chickpea-wrap', title: 'Chickpea wrap', description: 'A no-stove lunch with chickpeas and carrot.', tags: ['lunch', 'vegetarian', 'no-stove'] },
@@ -100,4 +100,69 @@ test('HTTP rate limiting bounds authenticated requests', async t => {
   for (let i = 0; i < 60; i++) assert.equal((await call('/search', { query: 'berries' })).status, 200);
   const limited = await call('/search', { query: 'berries' });
   assert.equal(limited.status, 429); assert.equal(limited.headers.get('retry-after'), '60');
+});
+
+test('phone pairing requires a valid code and returns only the existing access token', async t => {
+  const pairCode = '620314';
+  const call = await api(t, { config: { ...config, MOBILE_PAIR_CODE: pairCode } });
+  const anonymous = { Authorization: '' };
+  assert.equal((await call('/pair', undefined, anonymous)).status, 405);
+  for (const code of ['620315', 'short', 620314]) {
+    const response = await call('/pair', { code }, anonymous);
+    assert.equal(response.status, 401);
+    assert.deepEqual(await response.json(), { error: 'That connection code could not be accepted.' });
+  }
+  const paired = await call('/pair', { code: pairCode }, anonymous);
+  assert.equal(paired.status, 200);
+  assert.equal(paired.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await paired.json(), { token });
+  const health = await (await call('/health', undefined, anonymous)).json();
+  assert.ok(!JSON.stringify(health).includes(pairCode));
+  assert.ok(!JSON.stringify(health).includes(token));
+});
+
+test('pairing is disabled without a six-digit configuration and retains request protections', async t => {
+  for (const value of [undefined, '', '12345', '1234567', 'abcdef']) {
+    const call = await api(t, { config: { ...config, MOBILE_PAIR_CODE: value } });
+    assert.equal((await call('/pair', { code: '620314' }, { Authorization: '' })).status, 503);
+  }
+  const call = await api(t, { config: { ...config, MOBILE_PAIR_CODE: '620314' } });
+  assert.equal((await call('/pair', { code: '620314' }, { Authorization: '', Origin: 'https://untrusted.test' })).status, 403);
+  assert.equal((await call('/pair', { code: '620314' }, { Authorization: '', 'Content-Type': 'text/plain' })).status, 415);
+  assert.equal((await call('/pair', '{invalid', { Authorization: '' })).status, 400);
+  assert.equal((await call('/pair', { code: 'a'.repeat(13000) }, { Authorization: '' })).status, 413);
+});
+
+test('pairing locks after five failed guesses even across a successful pair or spoofed IP header', async t => {
+  let time = 1000;
+  const call = await api(t, { config: { ...config, MOBILE_PAIR_CODE: '620314' }, now: () => time });
+  for (let i = 0; i < 4; i++) assert.equal((await call('/pair', { code: '999999' }, { Authorization: '' })).status, 401);
+  assert.equal((await call('/pair', { code: '620314' }, { Authorization: '' })).status, 200);
+  assert.equal((await call('/pair', { code: '999999' }, { Authorization: '' })).status, 401);
+  const blocked = await call('/pair', { code: '620314' }, { Authorization: '', 'X-Forwarded-For': '192.0.2.99' });
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.headers.get('retry-after'), '600');
+  time += 600000;
+  assert.equal((await call('/pair', { code: '620314' }, { Authorization: '' })).status, 200);
+});
+
+test('global pairing limit blocks distributed guesses for ten minutes', () => {
+  const limiter = createPairingLimiter();
+  for (let i = 0; i < 30; i++) {
+    assert.equal(limiter.retryAfter(`ip-${i}`, 1000), 0);
+    limiter.fail(`ip-${i}`, 1000);
+  }
+  assert.equal(limiter.retryAfter('new-ip', 1000), 600);
+  assert.equal(limiter.retryAfter('new-ip', 2000), 599);
+  assert.equal(limiter.retryAfter('new-ip', 601000), 0);
+});
+
+test('connection status requires bearer authentication and exposes configuration booleans only', async t => {
+  const call = await api(t, { config: { ...config, GEMINI_API_KEY: 'private-gemini', ELEVENLABS_API_KEY: 'private-eleven', ELEVENLABS_VOICE_ID: 'voice-id' } });
+  assert.equal((await call('/connection', undefined, { Authorization: '' })).status, 401);
+  assert.equal((await call('/connection', undefined, { Authorization: 'Bearer incorrect' })).status, 401);
+  assert.deepEqual(await (await call('/connection')).json(), { ok: true, recipeSearch: true, naturalVoice: true });
+  assert.equal((await call('/connection', {})).status, 405);
+  const unconfigured = await api(t, { config: { ...config, ELEVENLABS_API_KEY: 'private-without-voice' } });
+  assert.deepEqual(await (await unconfigured('/connection')).json(), { ok: true, recipeSearch: false, naturalVoice: false });
 });

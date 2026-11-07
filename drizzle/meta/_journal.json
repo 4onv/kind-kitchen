@@ -1,5 +1,13 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "entries": []
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1794083975804,
+      "tag": "0000_lovely_domino",
+      "breakpoints": true
+    }
+  ]
 }
