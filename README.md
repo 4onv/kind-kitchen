@@ -39,7 +39,7 @@ Published connected features use the [hosted API](server/CLOUD.md), with signed 
 node --env-file=server/.env server/index.mjs
 ```
 
-Recipe photos and tool references are real photographs; see [photo credits](mobile/PHOTO_CREDITS.md). AI-generated imagery is not used.
+Recipe photos and tool references are real photographs; see [photo credits](mobile/PHOTO_CREDITS.md). Cloudinary optimizes web photos and enlarged views, with bundled fallback copies. Native recipe cards remain local for immediate offline access. AI-generated imagery is not used. See [hackathon integrations and offers](docs/HACKATHON_INTEGRATIONS.md).
 
 Provider keys stay on the server. Never commit `.env` files or put provider keys into `EXPO_PUBLIC_*` variables. The app stores its short-lived cloud session in SecureStore. The public demo has conservative usage caps; broad production release still needs device attestation, account controls, and partner usability review.
 

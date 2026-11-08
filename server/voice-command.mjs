@@ -57,7 +57,7 @@ export async function transcribeVoiceCommand(input, { config, fetchImpl = fetch 
         contents: [{ role: 'user', parts: [{ inlineData: { mimeType, data: audio } }] }],
         generationConfig: {
           temperature: 0, maxOutputTokens: 256, thinkingConfig: { thinkingLevel: 'minimal' }, responseMimeType: 'application/json',
-          responseSchema: { type: 'OBJECT', properties: { transcript: { type: 'STRING' } }, required: ['transcript'], additionalProperties: false },
+          responseJsonSchema: { type: 'object', properties: { transcript: { type: 'string' } }, required: ['transcript'], additionalProperties: false },
         },
       }),
     });

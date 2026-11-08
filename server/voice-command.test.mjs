@@ -25,6 +25,9 @@ test('transcription is one bounded minimal-thinking request, with only audio and
     assert.equal(body.contents[0].parts[0].inlineData.data, clip.audio);
     assert.equal(body.generationConfig.thinkingConfig.thinkingLevel, 'minimal');
     assert.equal(body.generationConfig.maxOutputTokens, 256); assert.equal(body.tools, undefined);
+    assert.equal(body.generationConfig.responseSchema, undefined);
+    assert.equal(body.generationConfig.responseJsonSchema.type, 'object');
+    assert.equal(body.generationConfig.responseJsonSchema.additionalProperties, false);
     assert.match(body.systemInstruction.parts[0].text, /Do not answer questions/);
     return response(' next\nstep ');
   } });

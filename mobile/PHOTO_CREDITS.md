@@ -1,6 +1,6 @@
 # Photo credits
 
-Kind Kitchen uses real photographs found through web searches. No photographic content was generated with AI. Files are bundled with the app so these pictures do not require a network connection. Credits and source/licence links are available in **Settings → Photo credits**, and in enlarged step photos.
+Kind Kitchen uses real photographs found through web searches. No photographic content was generated with AI. Files are bundled with the app so these pictures do not require a network connection. Cloudinary also delivers optimized copies for web screens and enlarged photos; native recipe cards remain local, and enlarged native views show their bundled photo immediately. Remote failures fall back to the same bundled photographs. Cloudinary only resizes, compresses, and selects a delivery format; it does not generate or alter the depicted content. Credits and source/licence links are available in **Settings → Photo credits**, and in enlarged step photos.
 
 Food pictures are clearly labelled examples. They are not photographs of the app's exact recipes. Tool photographs identify equipment; action close-ups are labelled references, not complete safety demonstrations. Selected generated recipe names can use matching tomato-pasta, beef-taco, or Kung Pao chicken examples. Other unknown dishes use a labelled mixing-bowl reference, never an unrelated finished-meal image.
 

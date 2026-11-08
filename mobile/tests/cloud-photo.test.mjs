@@ -1,0 +1,44 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import vm from 'node:vm';
+import ts from 'typescript';
+import { cloudPhotoAssets, cloudPhotoUrl, CLOUD_PHOTO_TIMEOUT_MS } from '../src/cloudPhoto.ts';
+
+const catalog = {};
+const catalogUrl = new URL('../src/photoCatalog.ts', import.meta.url);
+vm.runInNewContext(ts.transpileModule(readFileSync(catalogUrl, 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText, { exports: catalog, require: value => value });
+
+test('every Cloudinary mapping names the exact real photo also bundled for offline use', () => {
+  const photos = Object.values(catalog.photos);
+  assert.equal(Object.keys(cloudPhotoAssets).length, 23);
+  assert.equal(photos.length, 23);
+  assert.equal(readdirSync(new URL('../assets/photos/', import.meta.url)).filter(name => name.endsWith('.jpg')).length, 23);
+  for (const photo of photos) {
+    const filename = cloudPhotoAssets[photo.id];
+    const stem = photo.source.split('/').at(-1).replace(/\.jpg$/, '');
+    assert.match(filename, new RegExp('^' + stem + '\\.[a-f0-9]{32}\\.jpg$'), photo.id);
+    const bundled = readFileSync(new URL(photo.source, catalogUrl));
+    const exportedHash = filename.split('.').at(-2);
+    assert.equal(createHash('md5').update(bundled).digest('hex'), exportedHash, photo.id + ' must remain the same credited photograph');
+  }
+});
+
+test('photo delivery fixes the cloud/source hosts and only allows bounded non-generative transforms', () => {
+  for (const width of [0, -1, 640, 1280, 50000, Infinity, NaN]) {
+    const url = new URL(cloudPhotoUrl('pizza', width));
+    assert.equal(url.origin, 'https://res.cloudinary.com');
+    const size = width === 1280 ? 1280 : 640;
+    const prefix = '/rmhwgovd/image/fetch/f_auto,q_auto,w_' + size + ',c_limit/';
+    assert(url.pathname.startsWith(prefix));
+    const source = new URL(decodeURIComponent(url.pathname.slice(prefix.length)));
+    assert.equal(source.origin, 'https://kind-kitchen-communihacks.xuechuifengxiaoxiami.chatgpt.site');
+    assert.equal(source.pathname, '/assets/assets/photos/' + cloudPhotoAssets.pizza);
+    assert.equal(url.search, '');
+  }
+  for (const id of ['__proto__', 'constructor', 'unknown', 'https://example.com/photo.jpg', '../pizza']) assert.equal(cloudPhotoUrl(id), null);
+  assert(CLOUD_PHOTO_TIMEOUT_MS > 0 && CLOUD_PHOTO_TIMEOUT_MS <= 2000);
+});

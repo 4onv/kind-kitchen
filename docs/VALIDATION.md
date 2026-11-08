@@ -2,9 +2,11 @@
 
 ## Voice commands and recent search history revision
 
-- 127 automated tests pass, including deterministic command parsing, negations, explicit safety acknowledgements, timer guards, capture cancellation, silence detection, device-speech shutdown, transcription bounds, and per-installation history isolation/deletion. Mobile TypeScript and the Worker/web build pass.
+- 129 automated tests pass, including deterministic command parsing, negations, explicit safety acknowledgements, timer guards, capture cancellation, silence detection, device-speech shutdown, transcription bounds, per-installation history isolation/deletion, and exact Cloudinary photo mapping. Mobile TypeScript and the Worker/web build pass.
 - A 320-pixel browser check with synthetic speech passed ingredients/tools, review and helper gates, step navigation, timer controls, explanations, background shutdown, permission denial, local history reuse, and failure-safe clearing without deleting saved recipes. A delayed-command check also confirmed that microphone shutdown prevents a pending timer start and late narration. It recorded 35 mocked narrations, no microphone/playback overlap, no provider calls, and no runtime errors. This is not a physical microphone test.
-- The app uses its existing hosted D1 database for recent searches (20 successful requests per signed installation, 30 days). Tiger Data and Cloudinary account registration does not yet establish a live integration.
+- A live Gemini transcription of a synthetic “Next step” WAV returned “next step” in 2.15 seconds. The first attempt exposed an incompatible schema field; switching to `responseJsonSchema` fixed it, with a regression check. Two provider calls were used; no user's microphone was accessed.
+- The app uses its existing hosted D1 database for recent searches (20 successful requests per signed installation, visible for 30 days). Expired records are hidden immediately; physical cleanup occurs during subsequent writes. Tiger Data is not connected.
+- Cloudinary remote delivery returned HTTP 200 for the real pizza photograph: 167,948 bytes from the original versus 45,304 bytes at 640px. Fixed photo mappings preserve all 23 bundled originals and their attribution; no generated transformations are used.
 
 ## Search reliability revision
 
