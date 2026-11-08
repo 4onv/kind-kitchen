@@ -6,7 +6,7 @@ Checked against the [event's MLH page](https://www.mlh.com/events/communihacks) 
 | --- | --- | --- |
 | Gemini | Creates structured cooking guides and transcribes short voice commands; the app validates guides and uses deterministic command handling. | Connected. |
 | ElevenLabs | Reads instructions, ingredient lists, and command responses aloud. | Connected, with device-voice fallback. |
-| Tiger Data | Optional shared recipe copy, dish/ingredient photo catalogue, and aggregate cache statistics via an authenticated HTTPS bridge. | Bridge, schema, adapter and tests implemented; no live database or bridge configured. Active cache/history still use D1. |
+| Tiger Data | Stores validated shared recipe copies, contextual photo attribution and aggregate cache statistics behind an authenticated HTTPS bridge. | Connected to a free Shared database through Render Free. Live app recipe read-through and photo writes verified. D1 remains the first cache and stores installation-scoped history. |
 | Cloudinary | Optimizes the 38 allowlisted reference photographs through its CDN, with automatic format, quality and bounded resizing. | Enabled in web/native photo views. The bundled image is visible immediately and remains available on error or timeout; live delivery verified with the team's cloud. |
 | Vultr | Could host a PostgreSQL-compatible API for Tiger Data if needed. | Not connected; existing app hosting already works independently. |
 
@@ -16,7 +16,7 @@ Checked against the [event's MLH page](https://www.mlh.com/events/communihacks) 
 - [Cloudinary Image and Video API free plan](https://cloudinary.com/pricing): 25 monthly credits, no credit card required. Credits cover storage, transformations, and bandwidth.
 - The event's Devpost lists ElevenLabs access with 131,000 credits for one month, Mobbin Pro for three months, n8n Cloud Pro for one month, and Wolfram|One for one month. Redemption is through the organizers; availability in an account must be confirmed separately.
 
-The event includes Gemini, ElevenLabs, Tiger Data, Vultr, and Cloudinary prize categories. Adding an unrelated dependency just to list a sponsor is not a useful product integration. The current deployment does not use Tiger Data yet.
+The event includes Gemini, ElevenLabs, Tiger Data, Vultr, and Cloudinary prize categories. The current deployment uses Gemini, ElevenLabs, Tiger Data and Cloudinary. Vultr is not connected. Prize eligibility still depends on the organizers' requirements.
 
 ## Images and Cloudinary delivery
 
@@ -32,6 +32,10 @@ Searched dishes now have a Commons-first photo pipeline with license/creator met
 
 Public recipe webpage import uses Gemini URL Context and requires confirmed retrieval metadata. It does not import videos or reels. Voice control is a remembered opt-in setting: foreground listening attempts repeat, backgrounding pauses them, and returning resumes them while enabled. Native recording and transcription have gaps; this is not continuous streaming recognition. During narration only a complete wake phrase can interrupt. Turning the setting off stops capture, and voice navigation cannot bypass helper gates or unfinished timers.
 
-## Database hosting constraint
+## Live Tiger Data connection
 
-The current Sites server runs in a Worker environment with HTTP external connections and no raw TCP. A standard PostgreSQL connection string alone cannot connect it to Tiger Data. Use a documented HTTP data gateway or a separately hosted authenticated API before changing the live database. Provider management API credentials must not be bundled in the phone app. Search history should retain its installation isolation, deletion, and retention limits during any migration.
+The Sites Worker uses an authenticated HTTPS bridge at `https://kind-kitchen-tiger.onrender.com`; that independent Render service connects to Tiger PostgreSQL with a restricted runtime role. The three tables store shared recipes, photo metadata, and daily aggregate hit/miss/store counts. Photos remain in R2/Cloudinary/bundled assets; Tiger stores their public URLs and attribution. Personal search history and device identifiers are not copied to Tiger.
+
+On 8 November 2026, authenticated readiness, validated recipe write/read, photo metadata write/read, a live app photo mirror, and a live app recipe read-through all passed. The read-through returned a previously validated egg fried rice guide in 384 ms without a Gemini generation call, then warmed D1. Anonymous data requests returned 401. This is one measured check, not a latency guarantee.
+
+D1 is still the first lookup and owns generation coordination and quotas. New validated guides are mirrored to Tiger when its bridge is available; existing D1 entries are not bulk migrated. [Render Free](https://render.com/docs/free) sleeps after inactivity, so its wake-up can exceed the adapter's 1.2-second deadline. A cold or unavailable bridge falls back to D1/Gemini, and a failed mirror is not a guaranteed backup. The user's approved `encrypted-demo` database mode keeps TLS encryption but does not verify the Tiger server certificate; verified TLS remains the code default for future deployments. See the [bridge setup and security details](../integrations/tiger-data/README.md).
