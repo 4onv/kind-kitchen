@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { isIP } from "node:net";
+import { normalizeRecipeSourceUrl } from "../mobile/src/recipeSource.mjs";
 
 export class RecipePlanError extends Error {
   constructor(status, message, validationIssue) {
@@ -763,6 +764,10 @@ export async function generateRecipePlan(
   query,
   { config, fetchImpl = fetch, now = Date.now, sourceUrl },
 ) {
+  if (sourceUrl !== undefined) {
+    sourceUrl = normalizeRecipeSourceUrl(sourceUrl);
+    if (!sourceUrl) throw new RecipePlanError(400, "Provide a public HTTPS recipe link without a username or password.");
+  }
   if (containsUnsupportedPreparation(query)) throw new RecipePlanError(422, unsupported);
   if (!config.GEMINI_API_KEY)
     throw new RecipePlanError(
@@ -865,6 +870,16 @@ export async function generateRecipePlan(
         }
         const body = JSON.parse(Buffer.concat(chunks, size).toString());
         const candidate = body.candidates?.[0];
+        // Only provider retrieval metadata proves the supplied page was read.
+        // Check this attempt, including repairs: model text/citations alone are
+        // not evidence, and success for a different URL cannot stand in for it.
+        const urlMetadata = candidate?.urlContextMetadata?.urlMetadata;
+        if (sourceUrl && !(Array.isArray(urlMetadata) && urlMetadata.some(entry =>
+          entry?.urlRetrievalStatus === "URL_RETRIEVAL_STATUS_SUCCESS" &&
+          normalizeRecipeSourceUrl(entry.retrievedUrl) === sourceUrl
+        ))) {
+          throw new RecipePlanError(422, "This recipe page could not be read. Try another public recipe page or search for the dish by name.");
+        }
         const blocks = (candidate?.content?.parts || []).filter(
           (p) => typeof p.text === "string" && p.thought !== true,
         );

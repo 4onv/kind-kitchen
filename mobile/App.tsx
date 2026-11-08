@@ -62,8 +62,8 @@ import {
 } from "./src/connection";
 import RecipeSearch from "./src/RecipeSearch";
 import { searchLearningTerms } from "./src/learningSearch";
-import { normalizeRecipeQuery, recipeQueryKey } from "./src/recipeQuery.mjs";
-import { recipeRetryDeadline, rememberRecipeRequest, requestedRecipeId, requestNeedsExactMatch, restoreRecipeRequests, type RecipeRequest } from "./src/recipeSearchState";
+import { normalizeRecipeQuery } from "./src/recipeQuery.mjs";
+import { matchesExactRecipe, recipeSearchRequestKey, recipeRetryDeadline, rememberRecipeRequest, requestedRecipeId, requestNeedsExactMatch, restoreRecipeRequests, type RecipeRequest, type RecipeSearchRequest } from "./src/recipeSearchState";
 import { useRecipeVoiceInput } from "./src/useRecipeVoiceInput";
 import RecipeVoiceControls from "./src/RecipeVoiceControls";
 import { narrationWithoutWakePhrase, parseRecipeCommand, parseRecipeInterruption, planRecipeCommand, recipeStepSpeech, type CommandContext } from "./src/recipeCommands";
@@ -174,6 +174,7 @@ function Kitchen() {
   const voiceCommandEpoch = useRef(0);
   const voiceStarting = useRef(false);
   const searchInFlight = useRef(false);
+  const lastSearchRequest = useRef<RecipeSearchRequest | null>(null);
   const [learningQuery, setLearningQuery] = useState("");
   const recipes = useMemo(
     () => [...builtinRecipes, ...customRecipes],
@@ -711,7 +712,7 @@ function Kitchen() {
     if (!loaded || searchInFlight.current) return;
     Keyboard.dismiss();
     const originalQuery = sourceUrl
-      ? "Recipe from a provided link"
+      ? "Create a cooking guide from the provided recipe link"
       : (requested ?? query).trim();
     const input = sourceUrl
       ? "Create a cooking guide from the provided recipe link"
@@ -725,7 +726,9 @@ function Kitchen() {
       });
       return;
     }
-    setQuery(originalQuery);
+    lastSearchRequest.current = { query: originalQuery, ...(sourceUrl ? { sourceUrl } : {}) };
+    const requestKey = recipeSearchRequestKey(lastSearchRequest.current);
+    if (!sourceUrl) setQuery(originalQuery);
     const correction = input !== originalQuery.replace(/\s+/g, " ") ? input : null;
     setCorrectedQuery(correction);
     setSearchError(null);
@@ -741,13 +744,7 @@ function Kitchen() {
       setNotice(`${correction ? `Using “${correction}” for this search. ` : ""}Opened the guide already on this phone.`);
       return;
     }
-    const readyRecipes = sourceUrl || requestNeedsExactMatch(input) ? [] : recipes.filter((r) =>
-      recipeMatches(input, [
-        r.title,
-        ...r.tags,
-        ...r.ingredients.map((i) => i.name),
-      ]),
-    );
+    const readyRecipes = sourceUrl ? [] : recipes.filter((r) => matchesExactRecipe(input, r));
     if (readyRecipes.length) {
       setCategory("All");
       setRanked(readyRecipes.map((r) => r.id));
@@ -764,7 +761,7 @@ function Kitchen() {
       return;
     }
     const cooldown = searchCooldown.current;
-    if (!sourceUrl && cooldown?.key === recipeQueryKey(input) && Date.now() < cooldown.retryAt) {
+    if (cooldown?.key === requestKey && Date.now() < cooldown.retryAt) {
       setSearchError({ ...cooldown, retryable: true });
       return;
     }
@@ -810,12 +807,12 @@ function Kitchen() {
       if (!response.ok) {
         if (response.status === 429 || body.code === "RECIPE_IN_PROGRESS") {
           const problem = {
-            key: recipeQueryKey(input),
+            key: requestKey,
             retryAt: recipeRetryDeadline(body.retryAfter, response.headers.get("Retry-After")),
             title: response.status === 429 ? "Online recipes need a pause" : "This recipe is still being prepared",
             message: typeof body.error === "string" ? body.error : "Try again shortly. You can still open recipes already on this phone.",
           };
-          if (!sourceUrl) searchCooldown.current = problem;
+          searchCooldown.current = problem;
           setSearchError({ ...problem, retryable: true });
           return;
         }
@@ -993,6 +990,10 @@ function Kitchen() {
                 onUseLink={(url) => {
                   void search(undefined, undefined, url);
                 }}
+                onRetry={() => {
+                  const previous = lastSearchRequest.current;
+                  if (previous) void search(previous.query, undefined, previous.sourceUrl);
+                }}
                 onCancel={cancelSearch}
                 busy={searching}
                 elapsed={elapsed}
@@ -1068,7 +1069,7 @@ function Kitchen() {
                 {tab === "saved"
                   ? "Saved recipes"
                   : query
-                    ? "Recipes for you"
+                    ? "Related recipes in your kitchen"
                     : "Ready when you are"}{" "}
                 <Text style={styles.small}>({matches.length})</Text>
               </Text>

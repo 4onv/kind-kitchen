@@ -46,6 +46,8 @@ test("launch pairing binds credentials to the trusted API host", () => {
   assert.equal(connectionFromLink("not a url", base), null);
 });
 test("library search matches multiple ingredients without requiring an exact phrase", () => {
+  assert.equal(recipeMatches("apple", ["Pineapple pizza"]), false);
+  assert.equal(recipeMatches("pineapple", ["Pineapple pizza"]), true);
   assert.equal(
     recipeMatches("banana yogurt", ["Creamy yogurt bowl", "banana", "honey"]),
     true,

@@ -1,5 +1,13 @@
 # Prototype validation — 7 November 2026
 
+## Peer changes and shared recipe reuse
+
+- Reviewed and integrated peer commit `5cdb610f` via merge `13e6190`: recipe webpage imports, recipe overview and voice labels, plus a credited chickpea photograph. Fixed the missing cloud import route, source request identity mismatch, false source attribution when retrieval failed, and retrying an outdated link after a meal search.
+- All 186 automated tests pass. Coverage includes persistent reuse across cold workers, legacy cache promotion, corrupt-row rejection, concurrent generation, distinct toppings/dietary requests, case-sensitive source paths, source retrieval failures, and private history. No live Gemini calls were made for these checks.
+- Exact saved-request/title matching replaces automatic ingredient-based substitution. `pinapple pizza` normalizes to `pineapple pizza`; `cheese pizza` cannot reuse a pineapple recipe merely because it contains cheese. Unknown dishes and all request modifiers remain intact. Older unproven lookup shortcuts are dropped without deleting saved recipes.
+- The Ready tab now offers all cooking steps, timer durations and safety notes before helper confirmation. Unsupported spoon fractions no longer acquire a guessed one-spoon capacity, and ingredient photos have descriptive captions.
+- Mobile TypeScript and iOS/Android/web exports pass. Mocked browser checks confirm typo correction, correct pizza variants, local reuse after reload, and the full helper preview at 320px/390px with no horizontal overflow. Screenshots were visually reviewed. These checks use fixtures, not live Gemini or a physical microphone.
+
 ## Visual cooking and measurement revision
 
 - All 167 automated tests and mobile TypeScript pass. Mocked browser checks at 320px and 390px passed recipe preparation tabs, real yogurt ingredient imagery, measurement labels, helper gates, initial timer blocking, returning from Learn to the same step, and horizontal-overflow checks. No provider calls or microphone access were used. Root visually reviewed recipe covers, ingredient cards, a measurement step, and a teaspoon lesson.

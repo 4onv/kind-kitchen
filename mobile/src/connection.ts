@@ -111,6 +111,6 @@ export function recipeMatches(query: string, fields: string[]): boolean {
   const words = normalize(query)
     .split(/[^a-z0-9]+/)
     .filter((w) => w && !stop.has(w));
-  const haystack = normalize(fields.join(" "));
-  return words.every((word) => haystack.includes(word));
+  const haystack = new Set(normalize(fields.join(" ")).split(/[^a-z0-9]+/));
+  return words.every((word) => haystack.has(word));
 }

@@ -75,7 +75,7 @@ function fixture() {
     ],
   };
 }
-const response = (recipe) =>
+const response = (recipe, metadata = {}) =>
   Response.json({
     candidates: [
       {
@@ -94,6 +94,7 @@ const response = (recipe) =>
             },
           ],
         },
+        ...metadata,
       },
     ],
   });
@@ -835,23 +836,76 @@ test("explicit legacy Flash overrides use a compatible thinking budget", async (
   assert.deepEqual(request.generationConfig.thinkingConfig, { thinkingBudget: 0 });
 });
 
-test("provided source links enable URL context and are retained as recipe sources", async () => {
+test("provided source links enable URL context and require confirmed retrieval before attribution", async () => {
   let request;
-  const sourceUrl = "https://www.instagram.com/reel/example/";
+  const sourceUrl = "https://example.com/Recipes/Yogurt?servings=ABC";
   const result = await generateRecipePlan("Create a guide from this link", {
     config: { GEMINI_API_KEY: "test" },
     sourceUrl,
     fetchImpl: async (_url, options) => {
       request = JSON.parse(options.body);
-      return response(fixture());
+      return response(fixture(), { urlContextMetadata: { urlMetadata: [{
+        retrievedUrl: sourceUrl,
+        urlRetrievalStatus: "URL_RETRIEVAL_STATUS_SUCCESS",
+      }] } });
     },
   });
   assert.deepEqual(request.tools, [{ url_context: {} }]);
-  assert.match(request.contents[0].parts[0].text, /instagram\.com\/reel\/example/);
+  assert.ok(request.contents[0].parts[0].text.includes(sourceUrl));
   assert.deepEqual(result.recipe.sources[0], {
-    title: "Your link: www.instagram.com",
+    title: "Your link: example.com",
     url: sourceUrl,
   });
+});
+
+test("a source recipe is rejected without successful retrieval of its exact page", async () => {
+  const sourceUrl = "https://example.com/Recipes/Yogurt?id=ABC";
+  const unsuccessful = [
+    undefined,
+    { urlMetadata: {} },
+    ...["URL_RETRIEVAL_STATUS_ERROR", "URL_RETRIEVAL_STATUS_PAYWALL", "URL_RETRIEVAL_STATUS_UNSAFE", "URL_RETRIEVAL_STATUS_UNSPECIFIED"].map(urlRetrievalStatus => ({ urlMetadata: [{ retrievedUrl: sourceUrl, urlRetrievalStatus }] })),
+    { urlMetadata: [{ retrievedUrl: sourceUrl.toLowerCase(), urlRetrievalStatus: "URL_RETRIEVAL_STATUS_SUCCESS" }] },
+    { urlMetadata: [{ retrievedUrl: "https://example.com/other", urlRetrievalStatus: "URL_RETRIEVAL_STATUS_SUCCESS" }] },
+  ];
+  for (const urlContextMetadata of unsuccessful) {
+    let calls = 0;
+    await assert.rejects(generateRecipePlan("A guide from this page", {
+      config: { GEMINI_API_KEY: "test" }, sourceUrl,
+      fetchImpl: async () => { calls++; return response(fixture(), { urlContextMetadata }); },
+    }), error => error.status === 422 && /page could not be read/.test(error.message));
+    assert.equal(calls, 1, "Unverified page contents must not trigger a paid repair or be accepted through grounding citations");
+  }
+});
+
+test("each repair attempt must independently retrieve its supplied source page", async () => {
+  const sourceUrl = "https://example.com/recipe";
+  const invalid = fixture();
+  invalid.title = "";
+  let calls = 0;
+  await assert.rejects(generateRecipePlan("A guide from this page", {
+    config: { GEMINI_API_KEY: "test" }, sourceUrl,
+    fetchImpl: async () => {
+      calls++;
+      return calls === 1
+        ? response(invalid, { urlContextMetadata: { urlMetadata: [{ retrievedUrl: sourceUrl, urlRetrievalStatus: "URL_RETRIEVAL_STATUS_SUCCESS" }] } })
+        : response(fixture());
+    },
+  }), error => error.status === 422 && /page could not be read/.test(error.message));
+  assert.equal(calls, 2);
+});
+
+test("generator validates and normalizes a source URL before provider calls", async () => {
+  let calls = 0;
+  await assert.rejects(generateRecipePlan("A guide from this page", {
+    config: { GEMINI_API_KEY: "test" }, sourceUrl: "https://kitchen.internal/recipe",
+    fetchImpl: async () => { calls++; return response(fixture()); },
+  }), error => error.status === 400);
+  assert.equal(calls, 0);
+  const result = await generateRecipePlan("A guide from this page", {
+    config: { GEMINI_API_KEY: "test" }, sourceUrl: " https://EXAMPLE.com/Recipe#ingredients ",
+    fetchImpl: async () => response(fixture(), { urlContextMetadata: { urlMetadata: [{ retrievedUrl: "https://example.com/Recipe", urlRetrievalStatus: "URL_RETRIEVAL_STATUS_SUCCESS" }] } }),
+  });
+  assert.equal(result.recipe.sources[0].url, "https://example.com/Recipe");
 });
 
 test("source URLs are forwarded to generation and kept separate in the recipe cache", async () => {

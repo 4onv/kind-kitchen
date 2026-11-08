@@ -5,7 +5,7 @@ const foodWords = new Set([
   'oatmeal', 'omelet', 'omelette', 'sandwich', 'sandwiches', 'salad', 'soup',
   'burger', 'burgers', 'spaghetti', 'macaroni', 'lasagna', 'lasagne', 'quesadilla',
   'tortilla', 'burrito', 'curry', 'rice', 'noodles', 'banana', 'bananas', 'apple',
-  'apples', 'avocado', 'tomato', 'tomatoes', 'potato', 'potatoes', 'broccoli',
+  'apples', 'pineapple', 'pineapples', 'avocado', 'tomato', 'tomatoes', 'potato', 'potatoes', 'broccoli',
   'cauliflower', 'chicken', 'beef', 'pork', 'fish', 'tuna', 'salmon', 'shrimp',
   'egg', 'eggs', 'cheese', 'peanut', 'peanuts', 'beans', 'beets', 'yogurt',
   'yoghurt', 'bread', 'toast', 'butter', 'oats', 'hummus',
@@ -20,7 +20,7 @@ const commonTypos = new Set([
   'sopu', 'burgre', 'spagetti', 'spagheti', 'macroni', 'lasgna', 'quesdilla',
   'tortila', 'burrto', 'nodles', 'bananna', 'banan', 'bnana', 'appel', 'avacado',
   'avocdo', 'tomatoe', 'potatoe', 'chiken', 'chikcen', 'chickne', 'salomn',
-  'shirmp', 'chese', 'cheesse', 'peenut', 'peenuts', 'yogrt', 'yoghurtt',
+  'shirmp', 'chese', 'cheesse', 'peenut', 'peenuts', 'yogrt', 'yoghurtt', 'pinapple', 'pinapples',
 ]);
 
 const skeleton = word => word.replace(/([a-z])\1+/g, '$1');

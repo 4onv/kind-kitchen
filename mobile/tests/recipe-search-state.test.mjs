@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   rememberRecipeRequest, requestedRecipeId, restoreRecipeRequests,
-  requestNeedsExactMatch, recipeRetryDeadline,
+  requestNeedsExactMatch, recipeRetryDeadline, matchesExactRecipe, recipeSearchRequestKey,
 } from '../src/recipeSearchState.ts';
 
 test('original requests survive storage and typo-equivalent requests reuse the same guide', () => {
@@ -19,8 +19,9 @@ test('original requests survive storage and typo-equivalent requests reuse the s
 
 test('restore rejects missing recipes and malformed requests, and rederives the normalized key', () => {
   const restored = restoreRecipeRequests([
-    { originalQuery: 'pizzzaaaa without milk', normalizedQuery: 'pizza', recipeId: 'custom' },
-    { originalQuery: 'pizza without milk', recipeId: 'custom' },
+    { originalQuery: 'pizzzaaaa without milk', normalizedQuery: 'pizza', recipeId: 'custom', matchVersion: 2 },
+    { originalQuery: 'pizza without milk', recipeId: 'custom', matchVersion: 2 },
+    { originalQuery: 'cheese pizza', recipeId: 'custom' }, // Old ingredient-based shortcut is unproven.
     { originalQuery: 'pasta', recipeId: 'deleted' },
     { originalQuery: '', recipeId: 'custom' }, null,
     { originalQuery: 42, recipeId: 'custom' },
@@ -31,6 +32,29 @@ test('restore rejects missing recipes and malformed requests, and rederives the 
   const replaced = rememberRecipeRequest(restored, 'Pizza without milk', 'new');
   assert.equal(replaced.length, 1);
   assert.equal(replaced[0].recipeId, 'new');
+});
+
+test('recipe reuse preserves toppings; ingredient overlap is only a browsing suggestion', () => {
+  const pineapple = { id: 'custom-pineapple', title: 'Pineapple Pizza', ingredients: [{ name: 'Cheese' }] };
+  assert.equal(matchesExactRecipe('cheese pizza', pineapple), false);
+  assert.equal(matchesExactRecipe('pizza', pineapple), false);
+  assert.equal(matchesExactRecipe('pinapple pizza', pineapple), true);
+  assert.equal(matchesExactRecipe('pineapple pizza without cheese', pineapple), false);
+  assert.equal(matchesExactRecipe('pineapple pizza for 4', pineapple), false);
+  const starter = { id: 'warm-pita-pizza', title: 'Warm Pita Pizza' };
+  assert.equal(matchesExactRecipe('pizzzaaaa', starter), true);
+  assert.equal(matchesExactRecipe('cheese pizza', starter), true);
+  assert.equal(matchesExactRecipe('pineapple pizza', starter), false);
+  const requests = rememberRecipeRequest([], 'pinapple pizza', pineapple.id);
+  assert.equal(requestedRecipeId(requests, 'pineapple pizza'), pineapple.id);
+  assert.equal(requestedRecipeId(requests, 'cheese pizza'), undefined);
+});
+
+test('retry identity retains the exact source page independently of the meal field', () => {
+  const request = { query: 'Recipe from link', sourceUrl: 'https://recipes.example/Pizza?ID=ABC' };
+  assert.notEqual(recipeSearchRequestKey(request), recipeSearchRequestKey({ ...request, sourceUrl: request.sourceUrl.toLowerCase() }));
+  assert.notEqual(recipeSearchRequestKey(request), recipeSearchRequestKey({ query: request.query }));
+  assert.equal(recipeSearchRequestKey({ query: 'pinapple pizza' }), recipeSearchRequestKey({ query: 'pineapple pizza' }));
 });
 
 test('ingredient matching never claims to satisfy explicit dietary, amount, or method constraints', () => {

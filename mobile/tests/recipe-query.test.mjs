@@ -7,7 +7,7 @@ test('recognizable repeated letters and unique common food typos canonicalize', 
     pizzzaaaa: 'pizza', Pizzzaaaa: 'Pizza', PIZZZAAAA: 'PIZZA',
     piza: 'pizza', pizaa: 'pizza', pizaz: 'pizza', patsa: 'pasta',
     taoc: 'taco', tacooo: 'taco', tcaos: 'tacos', spagetti: 'spaghetti',
-    chiken: 'chicken', chikcen: 'chicken', bananna: 'banana',
+    chiken: 'chicken', chikcen: 'chicken', bananna: 'banana', pinapple: 'pineapple', pinapples: 'pineapples',
     '  Kung   Pao\nChiken  ': 'Kung Pao Chicken',
   };
   for (const [input, expected] of Object.entries(cases)) assert.equal(normalizeRecipeQuery(input), expected, input);

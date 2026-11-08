@@ -102,12 +102,11 @@ export function createServices({ catalog, config, fetchImpl = fetch, now = Date.
       query = normalizeRecipeQuery(query);
       const reusable = sourceUrl ? null : getReusableRecipe(query);
       if (reusable) return reusable;
-      const cacheKey = sourceUrl ? `${query}\nsource:${sourceUrl}` : query;
       try {
-        return await withinDeadline(() => recipeCache.getOrCreate(cacheKey, async () => {
+        return await withinDeadline(() => recipeCache.getOrCreate(query, async () => {
           await withinDeadline(beforeGenerate, 2000, () => new ApiError(503, 'Recipe search could not connect. Please try again shortly.'));
           return generateRecipe(query, { config, fetchImpl, sourceUrl });
-        }), 65000, () => {
+        }, { sourceUrl }), 65000, () => {
           const error = new ApiError(503, 'This recipe took too long. Please try again shortly. Your saved recipes are still available.');
           error.code = 'RECIPE_TIMEOUT'; return error;
         });

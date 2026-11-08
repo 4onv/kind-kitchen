@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createRecipeCache, validateCachedRecipe } from './recipe-cache.mjs';
 import { getReusableRecipe } from './recipe-library.mjs';
 import { validateRecipePlan } from './recipe-plan.mjs';
+import { createServices } from './services.mjs';
 import records from './recipe-library.json' with { type: 'json' };
 
 const migrations = new URL('../drizzle/', import.meta.url);
@@ -38,7 +39,7 @@ test('auto-added curated glossary definitions do not overflow model input limits
   assert.ok(once.recipe.glossary.length > 30);
 });
 
-test('durable validated guides survive cold workers, keep full-query distinctions, and expire', async t => {
+test('shared validated guides survive cold workers and months of reuse with full-query distinctions', async t => {
   const f = fixture(t); let calls = 0;
   const generate = async () => { calls++; return guide(); };
   const first = await createRecipeCache(f).getOrCreate('Fresh  bean salad', generate);
@@ -46,14 +47,74 @@ test('durable validated guides survive cold workers, keep full-query distinction
   const second = await createRecipeCache(f).getOrCreate(' FRESH bean SALAD ', generate);
   const third = await createRecipeCache(f).getOrCreate('fresh bean salad', generate);
   assert.equal(calls, 1); assert.equal(second.cached, true); assert.deepEqual(third, second);
+  assert.deepEqual(second.reuse, { scope: 'shared', matchedBy: 'exact-request', validation: 'machine-checked', helperReviewRequired: true });
   assert.notEqual(second.recipe.title, 'Caller mutation');
   const stored = f.sqlite.prepare('SELECT key FROM mobile_recipe_cache').get().key;
   assert.match(stored, /^[a-f0-9]{64}$/);
   await createRecipeCache(f).getOrCreate('fresh bean salad without dairy', generate);
   assert.equal(calls, 2);
-  f.advance(7 * 86400 + 1);
+  f.advance(90 * 86400);
   await createRecipeCache(f).getOrCreate('fresh bean salad', generate);
-  assert.equal(calls, 3);
+  assert.equal(calls, 2);
+  assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS count FROM mobile_recipe_cache WHERE expires_at = 0 AND recipe_json IS NOT NULL').get().count, 2);
+});
+
+test('legacy expired guides are validated and promoted without another paid generation', async t => {
+  const f = fixture(t); let calls = 0;
+  const generate = async () => { calls++; return guide(); };
+  await createRecipeCache(f).getOrCreate('legacy meal', generate);
+  f.sqlite.prepare('UPDATE mobile_recipe_cache SET expires_at = ?').run(Math.floor(f.now() / 1000) - 100);
+  const restored = await createRecipeCache(f).getOrCreate('legacy meal', generate);
+  assert.equal(calls, 1); assert.equal(restored.cached, true);
+  assert.equal(f.sqlite.prepare('SELECT expires_at FROM mobile_recipe_cache').get().expires_at, 0);
+  f.sqlite.prepare('UPDATE mobile_recipe_cache SET expires_at = ?').run(Math.floor(f.now() / 1000) - 100);
+  const invalid = guide(); invalid.recipe.steps.find(step => step.safety).safety = null;
+  f.sqlite.prepare('UPDATE mobile_recipe_cache SET recipe_json = ?').run(JSON.stringify(invalid));
+  await createRecipeCache(f).getOrCreate('legacy meal', generate);
+  assert.equal(calls, 2);
+});
+
+test('cheese, pineapple and restricted pizzas never borrow another request\'s guide', async t => {
+  const f = fixture(t); let calls = 0;
+  const generate = query => async () => { calls++; const result = guide(); result.recipe.title = query; return result; };
+  const queries = ['cheese pizza', 'pineapple pizza', 'cheese pizza without dairy', 'cheese pizza for 4'];
+  for (const query of queries) {
+    const saved = await createRecipeCache(f).getOrCreate(query, generate(query));
+    assert.equal(saved.recipe.title, query);
+  }
+  for (const query of queries) {
+    const reused = await createRecipeCache(f).getOrCreate(query.toUpperCase(), () => { throw Error('must reuse'); });
+    assert.equal(reused.recipe.title, query);
+  }
+  assert.equal(calls, queries.length);
+  assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS count FROM mobile_recipe_cache').get().count, queries.length);
+});
+
+test('source identity preserves URL case, spelling, query values and dish modifiers across workers', async t => {
+  const f = fixture(t), calls = [];
+  const service = () => createServices({ catalog: [], config: { MOBILE_DB: f.db }, now: f.now, generateRecipe: async (query, { sourceUrl }) => {
+    calls.push({ query, sourceUrl });
+    const result = guide(); result.recipe.sources = [{ title: 'Public recipe link', url: sourceUrl }]; return result;
+  } });
+  const urls = ['https://example.com/Pizza?id=AbC', 'https://example.com/pizza?id=AbC', 'https://example.com/Pizza?id=abc', 'https://example.com/piza?id=AbC'];
+  for (const sourceUrl of urls) await service().recipe('Cheese pizza', { sourceUrl });
+  for (const sourceUrl of urls) {
+    const result = await service().recipe(' CHEESE   PIZZA ', { sourceUrl, beforeGenerate: () => { throw Error('cache hit must not consume paid quota'); } });
+    assert.equal(result.recipe.sources[0].url, sourceUrl);
+  }
+  await service().recipe('Pineapple pizza', { sourceUrl: urls[0] });
+  assert.equal(calls.length, urls.length + 1);
+  assert.deepEqual(calls.map(call => call.sourceUrl), [...urls, urls[0]]);
+});
+
+test('bounded memory refreshes durable validation and cannot preserve newly corrupt data indefinitely', async t => {
+  const f = fixture(t); let calls = 0;
+  const cache = createRecipeCache(f), generate = async () => { calls++; return guide(); };
+  await cache.getOrCreate('bounded memory meal', generate);
+  f.sqlite.prepare('UPDATE mobile_recipe_cache SET recipe_json = ?').run('{broken');
+  f.advance(301);
+  await cache.getOrCreate('bounded memory meal', generate);
+  assert.equal(calls, 2);
 });
 
 test('corrupt or newly invalid durable data cannot bypass current recipe validation', async t => {
@@ -70,6 +131,9 @@ test('corrupt or newly invalid durable data cannot bypass current recipe validat
   f.sqlite.prepare('UPDATE mobile_recipe_cache SET expires_at = ?').run('invalid-expiry');
   await createRecipeCache(f).getOrCreate('bean dinner', generate);
   assert.equal(calls, 4);
+  f.sqlite.prepare('UPDATE mobile_recipe_cache SET expires_at = -1').run();
+  await createRecipeCache(f).getOrCreate('bean dinner', generate);
+  assert.equal(calls, 5);
 });
 
 test('simultaneous workers share one lease and one provider call', async t => {
@@ -90,8 +154,36 @@ test('failed generation releases its lease and no failed result enters the cache
   const f = fixture(t); let calls = 0;
   await assert.rejects(createRecipeCache(f).getOrCreate('meal', async () => { calls++; throw Error('provider failed'); }));
   assert.equal(f.sqlite.prepare('SELECT lease_until FROM mobile_recipe_cache').get().lease_until, 0);
+  assert.equal(f.sqlite.prepare('SELECT recipe_json FROM mobile_recipe_cache').get().recipe_json, null);
+  const invalid = guide(); invalid.recipe.steps.find(step => step.safety).safety = null;
+  await assert.rejects(createRecipeCache(f).getOrCreate('meal', async () => invalid));
+  assert.equal(f.sqlite.prepare('SELECT recipe_json FROM mobile_recipe_cache').get().recipe_json, null);
   await createRecipeCache(f).getOrCreate('meal', async () => { calls++; return guide(); });
   assert.equal(calls, 2);
+});
+
+test('saving another guide removes only abandoned empty leases and retains valid persistent guides', async t => {
+  const f = fixture(t);
+  await createRecipeCache(f).getOrCreate('saved guide', async () => guide());
+  await assert.rejects(createRecipeCache(f).getOrCreate('abandoned guide', async () => { throw Error('provider failed'); }));
+  f.advance(365 * 86400);
+  await createRecipeCache(f).getOrCreate('second saved guide', async () => guide());
+  const rows = f.sqlite.prepare('SELECT recipe_json, expires_at FROM mobile_recipe_cache').all();
+  assert.equal(rows.length, 2); assert.ok(rows.every(row => row.recipe_json && row.expires_at === 0));
+  await createRecipeCache(f).getOrCreate('saved guide', () => { throw Error('must not regenerate'); });
+});
+
+test('a legacy promotion write failure preserves and serves the validated recipe', async t => {
+  const f = fixture(t);
+  await createRecipeCache(f).getOrCreate('legacy storage outage', async () => guide());
+  f.sqlite.prepare('UPDATE mobile_recipe_cache SET expires_at = 1').run();
+  const db = { prepare(sql) {
+    if (/UPDATE mobile_recipe_cache SET expires_at = 0/.test(sql)) return { bind() { return { async run() { throw Error('storage down'); } }; } };
+    return f.db.prepare(sql);
+  } };
+  const result = await createRecipeCache({ ...f, db }).getOrCreate('legacy storage outage', () => { throw Error('must not regenerate'); });
+  assert.equal(result.cached, true);
+  assert.ok(f.sqlite.prepare('SELECT recipe_json FROM mobile_recipe_cache').get().recipe_json);
 });
 
 test('a waiting worker never starts a new provider request after the first attempt ends', async t => {

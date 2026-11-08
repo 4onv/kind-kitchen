@@ -5,6 +5,7 @@ import { ApiError, createServices, validateCatalog } from './services.mjs';
 import { MAX_VOICE_BODY, validateVoiceCommand, VoiceCommandError } from './voice-command.mjs';
 import { createSearchHistory } from './search-history.mjs';
 import { normalizeRecipeQuery, recipeQueryKey } from '../mobile/src/recipeQuery.mjs';
+import { normalizeRecipeSourceUrl } from '../mobile/src/recipeSource.mjs';
 import { withinDeadline } from './deadline.mjs';
 
 const HOUR = 3600, DAY = 86400, MAX_BODY = 12000;
@@ -203,7 +204,12 @@ export function createCloudApi({ config, catalog = [], now = Date.now, fetchImpl
         if (typeof body.query !== 'string' || !body.query.trim() || body.query.length > 180) throw new CloudError(400, 'Search must be between 1 and 180 characters.');
         const original = body.originalQuery ?? body.query;
         if (typeof original !== 'string' || !original.trim() || original.length > 180 || recipeQueryKey(original) !== recipeQueryKey(body.query)) throw new CloudError(400, 'The original search must match this recipe request.');
-        const result = await services.recipe(body.query.trim(), { beforeGenerate: async () => {
+        let sourceUrl;
+        if (body.sourceUrl !== undefined) {
+          sourceUrl = normalizeRecipeSourceUrl(body.sourceUrl);
+          if (!sourceUrl) throw new CloudError(400, 'Provide a public HTTPS recipe link without a username or password.');
+        }
+        const result = await services.recipe(body.query.trim(), { sourceUrl, beforeGenerate: async () => {
           if (config.MOBILE_PAID_API_DISABLED === 'true' || !config.GEMINI_API_KEY) throw unavailable();
           const hourly = safeLimit(config.MOBILE_RECIPE_HOURLY_LIMIT, 40, 500);
           await consume(db, Math.floor(now() / 1000), [

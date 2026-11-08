@@ -60,6 +60,37 @@ test('slow history storage cannot hold an already validated cooking guide', { ti
   assert.equal(body.historySaved, false);
 });
 
+test('hosted recipe requests validate and forward the exact source page before paid generation', async t => {
+  const f = fixture(t), session = await (await f.call('session', {})).json();
+  const calls = [];
+  f.services.recipe = async (query, { sourceUrl, beforeGenerate }) => {
+    await beforeGenerate();
+    calls.push({ query, sourceUrl });
+    return { recipe: validateRecipePlan(structuredClone(records[0].recipe), [{ title: 'Your recipe page', url: sourceUrl }]), provider: 'gemini' };
+  };
+  const query = 'Create a cooking guide from the provided recipe link';
+  for (const sourceUrl of [null, 'http://example.com/recipe', 'https://kitchen.internal/recipe', 'https://example.com:8443/recipe']) {
+    assert.equal((await f.call('recipe', { query, originalQuery: query, sourceUrl }, session.token)).status, 400);
+  }
+  assert.equal(calls.length, 0);
+  assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS count FROM mobile_usage WHERE key LIKE 'recipe:%'").get().count, 0);
+  const response = await f.call('recipe', {
+    query, originalQuery: query,
+    sourceUrl: ' https://EXAMPLE.com/Recipes/Pizzzaaaa?id=ABC#ingredients ',
+  }, session.token);
+  assert.equal(response.status, 200);
+  assert.deepEqual(calls, [{ query, sourceUrl: 'https://example.com/Recipes/Pizzzaaaa?id=ABC' }]);
+  assert.equal((await response.json()).recipe.sources[0].url, calls[0].sourceUrl);
+  const history = await (await f.call('history', undefined, session.token)).json();
+  assert.equal(history.items.length, 1);
+  assert.equal(history.items[0].originalQuery, query);
+  assert.ok(!JSON.stringify(history).includes('example.com'), 'Private history stores the search label, not the supplied URL');
+  const peer = await (await f.call('session', {})).json();
+  assert.deepEqual(await (await f.call('history', undefined, peer.token)).json(), { items: [] });
+  assert.equal((await f.call('recipe', { query, originalQuery: 'An unrelated query', sourceUrl: calls[0].sourceUrl }, session.token)).status, 400);
+  assert.equal(calls.length, 1);
+});
+
 test('anonymous cloud sessions authenticate without a pairing secret and expose no provider keys', async t => {
   const f = fixture(t);
   const issued = await f.call('session', { deviceId: 'client-cannot-choose-this' });

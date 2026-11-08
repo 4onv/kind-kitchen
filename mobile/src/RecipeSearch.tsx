@@ -16,6 +16,7 @@ export type RecipeSearchProps = {
   onChangeQuery: (text: string) => void;
   onSearch: (query?: string) => void;
   onUseLink: (url: string) => void;
+  onRetry: () => void;
   onCancel: () => void;
   busy: boolean;
   elapsed: number;
@@ -30,7 +31,6 @@ export default function RecipeSearch(p: RecipeSearchProps) {
   const [now, setNow] = useState(Date.now);
   const [sourceUrl, setSourceUrl] = useState("");
   const [sourceError, setSourceError] = useState("");
-  const [submittedLink, setSubmittedLink] = useState<string | null>(null);
   useEffect(() => {
     if (!p.retryAt) return;
     const timer = setInterval(() => {
@@ -112,7 +112,6 @@ export default function RecipeSearch(p: RecipeSearchProps) {
       {!!p.query &&
         !p.busy &&
         action("Find a recipe", () => {
-          setSubmittedLink(null);
           p.onSearch();
         }, false, !canSearch)}
       {p.query.length > 0 && p.query.trim().length < 3 && (
@@ -126,17 +125,17 @@ export default function RecipeSearch(p: RecipeSearchProps) {
       <View style={styles.sourcePanel}>
         <Text style={styles.sourceTitle}>Use a recipe link</Text>
         <Text style={styles.hint}>
-          Paste a public recipe page, video, or reel link. Some sites limit access;
-          check the guide with your helper.
+          Paste a public recipe webpage. Videos and reels are not supported here.
+          Check the guide with your helper.
         </Text>
         <TextInput
-          accessibilityLabel="Recipe website, video, or reel link"
+          accessibilityLabel="Recipe webpage link"
           accessibilityHint="Paste a public HTTPS link, then tap Make a guide from this link."
           value={sourceUrl}
           onChangeText={(value) => {
             setSourceUrl(value);
             setSourceError("");
-            setSubmittedLink(null);
+            p.onClearError();
           }}
           editable={!p.busy}
           maxLength={2048}
@@ -162,7 +161,6 @@ export default function RecipeSearch(p: RecipeSearchProps) {
                 return;
               }
               setSourceError("");
-              setSubmittedLink(normalized);
               p.onUseLink(normalized);
             },
             false,
@@ -211,10 +209,7 @@ export default function RecipeSearch(p: RecipeSearchProps) {
               )}
             </View>
           )}
-          {p.error.retryable && action("Try again", () => {
-            if (submittedLink) p.onUseLink(submittedLink);
-            else p.onSearch();
-          }, false, retrySeconds > 0)}
+          {p.error.retryable && action("Try again", p.onRetry, false, retrySeconds > 0)}
           {action(
             "Use a ready recipe",
             () => {
