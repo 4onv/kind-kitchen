@@ -17,7 +17,7 @@ The existing `validateCachedRecipe` function runs on every bridge write and read
 
 1. Obtain a Tiger PostgreSQL service and a separate Node/container host with HTTPS. Choose those services deliberately; this repository does not create accounts or paid resources.
 2. From this directory, run `npm ci`. Copy the names in `env.example` into the bridge host's **secret** environment settings. Use a newly generated random base64url token of at least 32 characters; the example is only a placeholder. Never put these secrets in `EXPO_PUBLIC_*` or a tracked file.
-3. Set `TIGER_DATABASE_URL` using the service's connection details. Certificate verification is always enabled. The bridge removes URL SSL options so they cannot override `rejectUnauthorized: true`. If the service requires a specific CA chain, mount its trusted PEM file and set `TIGER_CA_PATH`. There is no insecure TLS-off switch.
+3. Set `TIGER_DATABASE_URL` using the service's connection details. `TIGER_TLS_MODE=verify` is the default: TLS encrypts the connection and verifies the server certificate/hostname. The bridge removes URL SSL options so they cannot override its TLS policy. If the service requires a specific CA chain, mount its trusted PEM file and set `TIGER_CA_PATH`. The explicitly approved free-tier demo exception is described below; there is no TLS-off mode.
 4. Run `npm run migrate` once with a schema-owner role. It applies `schema.sql`. For normal operation use a different role with `USAGE` on the target schema and only `SELECT, INSERT, UPDATE` on `kind_kitchen_shared_recipes`, `kind_kitchen_cache_stats`, and `kind_kitchen_recipe_images`. The runtime does not need DDL, arbitrary query access, or the Timescale extension.
 5. Run `npm start`, or build from the repository root with `docker build -f integrations/tiger-data/Dockerfile -t kind-kitchen-tiger .`. Supply secrets at runtime; do not bake them into the image. The Docker image expects the repository's server/mobile validation modules and copies no environment files.
 6. Terminate HTTPS directly with `TLS_CERT_PATH` + `TLS_KEY_PATH`, or set `TLS_TERMINATED_BY_PROXY=1` only when your host exposes a trusted HTTPS reverse proxy and prevents public access to the internal HTTP port. `ALLOW_HTTP_LOOPBACK=1` binds plain HTTP only to `127.0.0.1` for manual development; the production Worker adapter still requires HTTPS.
@@ -25,6 +25,12 @@ The existing `validateCachedRecipe` function runs on every bridge write and read
 8. Set Worker-only secrets `TIGER_BRIDGE_URL=https://your-bridge-host` and the same `TIGER_BRIDGE_TOKEN`. Follow the adapter contract below when wiring the existing D1 cache. Missing/invalid settings disable the adapter without a network call.
 
 Node request bodies are limited to 220 KB; headers/body timeouts, four pooled database connections, query/statement timeouts, and bounded Worker response reads prevent this optional service from indefinitely holding recipe requests. Driver errors are logged only as generic messages. Configure the independent host's access logging so it does not record authorization headers or request bodies.
+
+### Approved free-tier encrypted demo mode
+
+The user explicitly approved `TIGER_TLS_MODE=encrypted-demo` for this demo after reviewing its certificate-verification tradeoff. Set it only in the bridge server's environment. It keeps PostgreSQL TLS encryption on but sets `rejectUnauthorized: false`, so the certificate and server identity are **not verified**. An active intermediary could impersonate the database; this mode must not be described as verified TLS or a trusted CA connection. Tiger's [strict SSL documentation](https://www.tigerdata.com/docs/use-timescale/latest/security/strict-ssl/) explains that free services do not supply publicly signed service certificates.
+
+The exception accepts only valid subdomains of `tsdb.cloud.timescale.com` and rejects query-string host/port overrides. Invalid mode values fail startup. Both modes set `enableChannelBinding: true` to prefer SCRAM-SHA-256-PLUS when the server offers it; this does not require channel binding and does not restore certificate verification. Switch back to `verify` when a trusted certificate or authenticated CA becomes available. The Worker-to-bridge connection remains HTTPS with its separate bearer token, and no database setting enters the mobile app.
 
 ## HTTPS API
 

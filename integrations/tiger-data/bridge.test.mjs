@@ -79,11 +79,33 @@ test('database config keeps TLS verification and finite pool/query bounds', () =
   const config = postgresConfig({ TIGER_DATABASE_URL: 'postgresql://role:password@db.example:5432/tsdb?sslmode=require&sslrootcert=wrong' }, 'trusted-ca');
   assert.equal(config.ssl.rejectUnauthorized, true);
   assert.equal(config.ssl.ca, 'trusted-ca');
+  assert.equal(config.enableChannelBinding, true);
   assert.ok(!config.connectionString.includes('sslmode'));
   assert.ok(!config.connectionString.includes('sslrootcert'));
   assert.equal(config.max, 4);
   assert.ok(config.connectionTimeoutMillis > 0 && config.statement_timeout > 0);
   assert.throws(() => postgresConfig({ TIGER_DATABASE_URL: 'https://example.org' }));
+});
+
+test('the encrypted demo exception is explicit, Tiger-only, and cannot turn TLS off through URL options', () => {
+  const uri = 'postgresql://role:password@demo.region.tsdb.cloud.timescale.com:39877/tsdb';
+  const strict = postgresConfig({ TIGER_DATABASE_URL: uri });
+  assert.equal(strict.ssl.rejectUnauthorized, true, 'Tiger hosts do not implicitly enable the exception');
+  const demo = postgresConfig({ TIGER_DATABASE_URL: uri + '?ssl=0&sslmode=disable&sslrootcert=wrong&sslnegotiation=direct', TIGER_TLS_MODE: 'encrypted-demo' }, 'unused-demo-ca');
+  assert.deepEqual(demo.ssl, { rejectUnauthorized: false }, 'an SSL object always enables encryption');
+  assert.equal(demo.enableChannelBinding, true);
+  assert.equal(new URL(demo.connectionString).search, '');
+  assert.equal(new URL(demo.connectionString).hostname, 'demo.region.tsdb.cloud.timescale.com');
+  assert.equal(new URL(demo.connectionString).port, '39877');
+  for (const mode of ['', 'disable', 'false', 'require', 'VERIFY', ' encrypted-demo', null, false]) {
+    assert.throws(() => postgresConfig({ TIGER_DATABASE_URL: uri, TIGER_TLS_MODE: mode }), /TIGER_TLS_MODE/);
+  }
+  for (const host of ['db.example', 'localhost', '127.0.0.1', 'tsdb.cloud.timescale.com', 'demo.tsdb.cloud.timescale.com.evil.example', 'demo-tsdb.cloud.timescale.com', '-demo.tsdb.cloud.timescale.com']) {
+    assert.throws(() => postgresConfig({ TIGER_DATABASE_URL: `postgresql://role:password@${host}:39877/tsdb`, TIGER_TLS_MODE: 'encrypted-demo' }), /Tiger database host/);
+  }
+  for (const query of ['host=evil.example', 'host=%2Ftmp', 'hostaddr=127.0.0.1', 'port=1234', 'HOST=evil.example']) {
+    assert.throws(() => postgresConfig({ TIGER_DATABASE_URL: uri + '?' + query, TIGER_TLS_MODE: 'encrypted-demo' }), /overrides/);
+  }
 });
 
 test('image catalogue requires exact recipe context, public URLs and honest attribution', async t => {
