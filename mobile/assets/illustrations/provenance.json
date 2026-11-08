@@ -1,0 +1,39 @@
+{
+  "generatedOn": "2026-11-07",
+  "tool": "Built-in image_gen",
+  "purpose": "Ingredient recognition illustrations, explicitly requested by the user. These are not photographs or quantity guides.",
+  "assets": [
+    {
+      "id": "cooked-potatoes",
+      "prompt": "Use case: scientific-educational. Asset type: a single ingredient recognition illustration for an accessible cooking app for adults. Style: calm, clear hand-painted editorial food illustration, softly modeled realistic shapes, clean outlines, gentle muted colors, adult rather than childish. Plain warm off-white background, one centered subject, close-up square composition with generous clear margins. No text, labels, measurements, brands, packaging, hands, extra ingredients, faces or decorative objects. This must visibly be an illustration, not a photograph. Subject: a small plain pale-blue ceramic bowl containing several drained, fully cooked, peeled potato pieces as found in canned potatoes. Pale cream-colored soft-looking potato chunks and small rounded peeled potatoes, no brown skins, no raw unpeeled potatoes, no fries, no greens, no sauce or seasoning. Clearly recognizable cooked potatoes.",
+      "tool": "Built-in image_gen",
+      "generatedOn": "2026-11-07",
+      "output": "mobile/assets/illustrations/cooked-potatoes.jpg",
+      "processing": "Resized to 640 × 640 pixels and JPEG encoded; no cropping or content edits."
+    },
+    {
+      "id": "mayonnaise",
+      "prompt": "Use case: scientific-educational. Asset type: a single ingredient recognition illustration for an accessible cooking app for adults. Style: calm, clear hand-painted editorial food illustration, softly modeled realistic shapes, clean outlines, gentle muted colors, adult rather than childish. Plain warm off-white background, one centered subject, close-up square composition with generous clear margins. No text, labels, measurements, brands, packaging, hands, extra ingredients, faces or decorative objects. This must visibly be an illustration, not a photograph. Subject: a small plain pale-blue ceramic bowl containing prepared mayonnaise, thick smooth opaque ivory-white creamy condiment with a simple soft spoon-shaped swirl. No eggs, spoons, jars, vegetables, garnish, yellow mustard, or extra food.",
+      "tool": "Built-in image_gen",
+      "generatedOn": "2026-11-07",
+      "output": "mobile/assets/illustrations/mayonnaise.jpg",
+      "processing": "Resized to 640 × 640 pixels and JPEG encoded; no cropping or content edits."
+    },
+    {
+      "id": "yellow-mustard",
+      "prompt": "Use case: scientific-educational. Asset type: a single ingredient recognition illustration for an accessible cooking app for adults. Style: calm, clear hand-painted editorial food illustration, softly modeled realistic shapes, clean outlines, gentle muted colors, adult rather than childish. Plain warm off-white background, one centered subject, close-up square composition with generous clear margins. No text, labels, measurements, brands, packaging, hands, extra ingredients, faces or decorative objects. This must visibly be an illustration, not a photograph. Subject: a small plain pale-blue ceramic bowl holding a smooth bright golden-yellow dollop of prepared yellow mustard condiment. No mustard seeds, leafy greens, flowers, grains, squeeze bottles, spoons, garnish, mayonnaise, or extra food.",
+      "tool": "Built-in image_gen",
+      "generatedOn": "2026-11-07",
+      "output": "mobile/assets/illustrations/yellow-mustard.jpg",
+      "processing": "Resized to 640 × 640 pixels and JPEG encoded; no cropping or content edits."
+    },
+    {
+      "id": "dried-parsley",
+      "prompt": "Use case: scientific-educational. Asset type: a single ingredient recognition illustration for an accessible cooking app for adults. Style: calm, clear hand-painted editorial food illustration, softly modeled realistic shapes, clean outlines, gentle muted colors, adult rather than childish. Plain warm off-white background, one centered subject, close-up square composition with generous clear margins. No text, labels, measurements, brands, packaging, hands, extra ingredients, faces or decorative objects. This must visibly be an illustration, not a photograph. Subject: a small plain pale-blue ceramic bowl holding dried parsley flakes, many tiny dull olive-green crinkled dried leaf pieces. The texture must clearly be small dry flakes, not fresh whole parsley leaves, leafy stems, growing herbs, powder or liquid. No garnish, spoons, jars or other food.",
+      "tool": "Built-in image_gen",
+      "generatedOn": "2026-11-07",
+      "output": "mobile/assets/illustrations/dried-parsley.jpg",
+      "processing": "Resized to 640 × 640 pixels and JPEG encoded; no cropping or content edits."
+    }
+  ]
+}

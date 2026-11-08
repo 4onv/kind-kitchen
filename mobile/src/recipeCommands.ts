@@ -55,7 +55,7 @@ const phrases: Record<string, Exclude<RecipeCommand["kind"], "explain" | "unknow
 /** Exact supported phrases only. Negations, compound instructions, and unknown speech do nothing. */
 export function parseRecipeCommand(text: string, terms: Term[] = []): RecipeCommand {
   if (typeof text !== "string" || text.length > 240) return { kind: "unknown" };
-  const phrase = words(text).replace(/^please /, "").replace(/ please$/, "");
+  const phrase = words(text).replace(/^hey kitchen /, "").replace(/^please /, "").replace(/ please$/, "");
   if (phrases[phrase]) return { kind: phrases[phrase] };
   const explanation = phrase.match(/^(?:explain|what is|what does) (.+?)(?: mean)?$/)?.[1]?.replace(/^(?:a|an|the) /, "");
   if (explanation) {

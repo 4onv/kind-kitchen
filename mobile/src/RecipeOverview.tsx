@@ -1,120 +1,61 @@
 import React, { useState } from "react";
 import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import type { Recipe } from "./types";
-import MealArt from "./MealArt";
+import { preparationCards } from "./preparationCards";
 import { PhotoImage } from "./PhotoViewer";
-import { getIngredientPhoto, getToolPhoto } from "./photoCatalog";
+import { getIngredientPhoto, getToolPhoto, getRecipePhoto } from "./photoCatalog";
 
 type Props = {
+  card: number; onCardChange: (card: number) => void;
   recipe: Recipe; ready: string[]; onToggle: (id: string) => void;
   helperChecked: boolean; onHelper: () => void; onStart: () => void;
   saved: boolean; saving: boolean; onSave: () => void; onBack: () => void;
   large: boolean; speaking: boolean; onRead: (text: string) => void; onStop: () => void;
 };
-const stations = ["Ingredients", "Tools", "Ready"];
 export default function RecipeOverview(p: Props) {
-  const [station, setStation] = useState(0);
   const [showSteps, setShowSteps] = useState(false);
-  const r = p.recipe;
-  const ingredients = r.ingredients.map(item => ({ id: item.id, title: item.name, amount: item.amount, photo: getIngredientPhoto(item.name), fallback: item.emoji }));
-  const tools = r.tools.map((title, i) => ({
-    id: `tool-${i}`,
-    title,
-    amount: "",
-    photo: getToolPhoto(title),
-    measure: measuringToolLabel(title),
-    fallback: "◇",
-  }));
-  const items = station === 0 ? ingredients : tools;
-  const gathered = items.filter(item => p.ready.includes(item.id)).length;
-  async function openSource(url: string) {
-    try {
-      await Linking.openURL(url);
-    } catch {
-      Alert.alert("Could not open the link", "Please try again when your phone is connected to the internet.");
-    }
-  }
+  const r = p.recipe, cards = preparationCards(r), index = Math.min(p.card, cards.length - 1), card = cards[index];
+  const photo = card.ingredient ? getIngredientPhoto(card.ingredient) : card.tool ? getToolPhoto(card.tool) : getRecipePhoto(r.id, r.title);
+  const measure = card.tool ? measuringToolLabel(card.tool) : null;
+  const go = (next: number) => { p.onStop(); setShowSteps(false); p.onCardChange(next); };
   return <View>
     <View style={s.topline}>
       <Pressable accessibilityRole="button" onPress={p.onBack} style={s.link}><Text style={s.linkText}>← My kitchen</Text></Pressable>
       <Pressable accessibilityRole="button" disabled={p.saving} accessibilityLabel={p.saved ? "Remove from Saved" : "Save recipe on this phone"} onPress={p.onSave} style={s.save}><Text style={s.linkText}>{p.saving ? "Saving…" : p.saved ? "♥ Saved" : "♡ Save"}</Text></Pressable>
     </View>
-    <View style={s.cover}>
-      <View pointerEvents="none" style={s.orbit} />
-      <View style={s.coverTop}><Text style={s.kicker}>YOUR LITTLE RECIPE BOOK</Text><Text style={s.star}>✦</Text></View>
-      <Text accessibilityRole="header" style={[s.title, p.large && s.largeTitle]}>{r.title}</Text>
-      <View style={s.facts}>
-        {[`${r.minutes} min`, `${r.servings} serving${r.servings === 1 ? "" : "s"}`, `${r.steps.length} small steps`].map(label => <Text key={label} style={s.fact}>{label}</Text>)}
+    <Text accessibilityLabel={'Preparation card ' + (index + 1) + ' of ' + cards.length} style={s.cardCount}>{index + 1} / {cards.length}</Text>
+    <View style={[s.cover, card.kind === "allergy" && s.cautionCard]}>
+      <View style={s.singleImage}>
+        {measure ? <MeasuringSpoonArt label={measure} /> : photo ? <PhotoImage photo={photo} contain /> : <View accessible accessibilityRole="image" accessibilityLabel={'No picture available for ' + (card.ingredient || card.tool)} style={s.missingImage}><Text style={s.missingSymbol}>?</Text><Text style={s.small}>No picture yet</Text></View>}
       </View>
-      <View style={s.photo}><MealArt recipeId={r.id} recipeTitle={r.title} /></View>
-      <Text style={s.coverFoot}>A little preparation. Then one step at a time.</Text>
+      {photo?.kind === "illustration" && <Text style={s.imageKind}>Illustration</Text>}
+      <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[card.kind === "cover" ? s.title : s.cardLine, p.large && s.largeTitle]}>{card.text}</Text>
     </View>
-    <View style={s.allergy}>
-      <Text style={s.allergyTitle}>Check the labels</Text>
-      <Text style={[s.body, p.large && s.large]}>{r.allergens.length ? `Contains: ${r.allergens.join(", ")}.` : "Allergy information may be incomplete."}</Text>
-      <Text style={s.small}>Check every package with your helper.</Text>
-      <Text style={s.small}>If an ingredient is unsafe for you, stop and choose another recipe.</Text>
-    </View>
-    <View style={s.stations} accessibilityRole="tablist">
-      {stations.map((label, index) => <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected: station === index }} onPress={() => setStation(index)} style={[s.station, station === index && s.stationActive]}>
-        <View style={[s.number, station === index && s.numberActive]}><Text style={[s.numberText, station === index && s.white]}>{index + 1}</Text></View>
-        <Text style={[s.stationLabel, p.large && { fontSize: 16 }]}>{label}</Text>
-      </Pressable>)}
-    </View>
-    {station < 2 ? <View style={s.section}>
-      <View style={s.topline}><Text accessibilityRole="header" style={s.sectionTitle}>{station === 0 ? "Gather your food" : "Find your tools"}</Text><Text style={s.count}>{gathered}/{items.length}</Text></View>
-      <Text style={s.small}>Tap a card when you have it.</Text>
-      <View style={s.grid}>
-        {items.map(item => <Pressable key={item.id} accessibilityRole="checkbox" accessibilityLabel={`${item.amount} ${item.title}`} accessibilityState={{ checked: p.ready.includes(item.id) }} onPress={() => p.onToggle(item.id)} style={[s.item, p.large && { width: "100%" }, p.ready.includes(item.id) && s.itemReady]}>
-          <View style={s.itemPhoto}>{("measure" in item && typeof item.measure === "string") ? <MeasuringSpoonArt label={item.measure} /> : item.photo ? <PhotoImage photo={item.photo} contain /> : <Text accessibilityElementsHidden style={s.fallback}>{item.fallback}</Text>}<View style={[s.check, p.ready.includes(item.id) && s.checked]}><Text style={p.ready.includes(item.id) ? s.white : s.linkText}>{p.ready.includes(item.id) ? "✓" : "○"}</Text></View></View>
-          {!!item.amount && <Text style={[s.amount, p.large && s.large]}>{item.amount}</Text>}
-          <Text style={[s.itemTitle, p.large && s.large]}>{item.title}</Text>
-          {("measure" in item && typeof item.measure === "string")
-            ? <Text style={[s.example, p.large && s.largeCaption]}>Illustration only. Read the marking on your own spoon.</Text>
-            : item.photo && <Text style={[s.example, p.large && s.largeCaption]}>{station === 0 ? item.photo.id === "chickpeas" ? "Chickpeas are the round, pale yellow beans. The salad and drink are not extra ingredients." : item.photo.caption : "Photo example"}</Text>}
-        </Pressable>)}
-      </View>
-      <Pressable accessibilityRole="button" onPress={() => p.speaking ? p.onStop() : p.onRead(items.map(i => `${i.amount} ${i.title}`).join(". "))} style={s.read}><Text style={s.linkText}>{p.speaking ? "Stop reading" : "◖ Read this list"}</Text></Pressable>
-      <Pressable accessibilityRole="button" onPress={() => setStation(station + 1)} style={s.primary}><Text style={s.primaryText}>{station === 0 ? "Next: find the tools →" : "Next: get ready →"}</Text></Pressable>
-    </View> : <View style={s.section}>
-      <Text style={s.kicker}>A MOMENT BEFORE WE COOK</Text>
-      <Text accessibilityRole="header" style={s.sectionTitle}>Your recipe, together.</Text>
-      {(r.description.match(/.*?[.!?](?=\s+[A-Z]|$)|.+$/g) || [r.description]).map((part, i) => <View key={i} style={s.descriptionPart}><Text style={s.dot}>✦</Text><Text style={[s.body, { flex: 1 }, p.large && s.large]}>{part.trim()}</Text></View>)}
-      <View style={s.preview}>
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: showSteps }} onPress={() => setShowSteps(value => !value)} style={s.previewToggle}>
-          <Text style={[s.linkText, p.large && s.large]}>{showSteps ? "Hide step preview −" : `Preview all ${r.steps.length} steps +`}</Text>
-        </Pressable>
-        <Text style={[s.small, p.large && s.largeCaption]}>Read the instructions, timers, and safety notes before you cook. Previewing does not start a timer.</Text>
-        {showSteps && r.steps.map((step, index) => <View key={step.id} style={s.previewStep}>
-          <Text accessibilityRole="header" style={[s.previewTitle, p.large && s.large]}>Step {index + 1}: {step.title}</Text>
+    <Pressable accessibilityRole="button" onPress={() => p.speaking ? p.onStop() : p.onRead(card.text)} style={s.read}><Text style={s.linkText}>{p.speaking ? "Stop reading" : "◖ Read this"}</Text></Pressable>
+    {card.kind === "review" && <View style={s.section}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: showSteps }} onPress={() => setShowSteps(value => !value)} style={s.previewToggle}><Text style={s.linkText}>{showSteps ? "Hide full recipe −" : "Review full recipe +"}</Text></Pressable>
+      {showSteps && <View style={s.preview}>
+        <Text style={[s.body, p.large && s.large]}>{r.description}</Text>
+        <Text style={s.small}>{r.servings} servings · about {r.minutes} minutes</Text>
+        {r.ingredients.map(item => <Text key={item.id} style={[s.body, p.large && s.large]}>{item.amount} {item.name}</Text>)}
+        <Text style={[s.body, p.large && s.large]}>Tools: {r.tools.join(". ")}</Text>
+        {r.steps.map((step, i) => <View key={step.id} style={s.previewStep}>
+          <Text accessibilityRole="header" style={[s.previewTitle, p.large && s.large]}>Step {i + 1}: {step.title}</Text>
           <Text style={[s.body, p.large && s.large]}>{step.instruction}</Text>
-          {!!step.timer && <Text style={[s.small, p.large && s.largeCaption]}>Timer: {previewTimerLabel(step.timer)}</Text>}
-          {step.safety && <View style={s.previewSafety}>
-            <Text style={[s.allergyTitle, p.large && s.large]}>{step.safety.title}</Text>
-            {step.safety.helper && <Text style={[s.small, p.large && s.largeCaption]}>Your helper is needed for this step.</Text>}
-            <Text style={[s.body, p.large && s.large]}>{step.safety.message}</Text>
-          </View>}
-          <Pressable accessibilityRole="button" onPress={() => p.speaking ? p.onStop() : p.onRead(`Step ${index + 1}. ${step.title}. ${step.instruction}${step.timer ? ` Timer: ${previewTimerLabel(step.timer)}.` : ""}${step.safety ? ` ${step.safety.helper ? "Your helper is needed for this step. " : ""}${step.safety.title}. ${step.safety.message}` : ""}`)} style={s.previewToggle}>
-            <Text style={[s.linkText, p.large && s.largeCaption]}>{p.speaking ? "Stop reading" : `Read step ${index + 1}`}</Text>
-          </Pressable>
+          {!!step.timer && <Text style={s.small}>Timer: {previewTimerLabel(step.timer)}</Text>}
+          {step.safety && <View style={s.previewSafety}><Text style={s.allergyTitle}>{step.safety.title}</Text><Text style={[s.body, p.large && s.large]}>{step.safety.message}</Text>{step.safety.helper && <Text style={s.small}>Your helper does this step.</Text>}</View>}
+          <Pressable accessibilityRole="button" style={s.previewToggle} onPress={() => p.speaking ? p.onStop() : p.onRead(step.title + '. ' + step.instruction + '. ' + (step.safety?.message || ''))}><Text style={s.linkText}>{p.speaking ? "Stop reading" : 'Read step ' + (i + 1)}</Text></Pressable>
         </View>)}
-      </View>
-      {r.origin === "gemini" && <View style={s.review}>
-        <Text style={s.allergyTitle}>Review this new guide</Text>
-        <Text style={s.small}>Check these with your trusted helper:</Text>
-        <View style={s.reviewChecks}>{["Ingredients & amounts", "Tools & cooking times", "Allergies & safety"].map(label => <Text key={label} style={s.reviewCheck}>○  {label}</Text>)}</View>
-        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: p.helperChecked }} onPress={p.onHelper} style={s.confirm}><Text style={s.linkText}>{p.helperChecked ? "✓" : "○"}</Text><Text style={[s.body, { flex: 1 }]}>My helper and I have checked this recipe.</Text></Pressable>
+        {r.sources?.map((source, i) => <Pressable key={i} accessibilityRole="link" style={s.sourceLink} onPress={() => void Linking.openURL(source.url).catch(() => Alert.alert("Could not open the link", "Check your internet connection."))}><Text style={s.linkText}>{source.title || "Recipe source"} ↗</Text></Pressable>)}
       </View>}
-      <Pressable accessibilityRole="button" accessibilityState={{ disabled: r.origin === "gemini" && !p.helperChecked }} disabled={r.origin === "gemini" && !p.helperChecked} onPress={p.onStart} style={[s.primary, r.origin === "gemini" && !p.helperChecked && { opacity: 0.45 }]}><Text style={s.primaryText}>I’m ready. Let’s cook →</Text></Pressable>
-      <Text style={s.foot}>You can pause whenever you need.</Text>
+      {r.origin === "gemini" && <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: p.helperChecked }} onPress={p.onHelper} style={s.confirm}><Text style={s.linkText}>{p.helperChecked ? "✓" : "○"}</Text><Text style={[s.body, { flex: 1 }]}>My helper and I have checked this recipe.</Text></Pressable>}
     </View>}
-    {!!r.sources?.length && <View style={s.source}>
-      <Text accessibilityRole="header" style={s.allergyTitle}>Recipe source link</Text>
-      <Text style={s.small}>Some websites may limit what the guide can read. Check the source and recipe details with your helper.</Text>
-      {r.sources.map((source, index) => <Pressable key={`${source.url}-${index}`} accessibilityRole="link" accessibilityLabel={`Open recipe source: ${source.title}`} onPress={() => void openSource(source.url)} style={s.sourceLink}>
-        <Text style={s.linkText}>{source.title || "Open recipe source"} ↗</Text>
-      </Pressable>)}
-    </View>}
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: card.kind === "review" && r.origin === "gemini" && !p.helperChecked }} disabled={card.kind === "review" && r.origin === "gemini" && !p.helperChecked} onPress={() => {
+      if (card.kind === "review") { p.onStart(); return; }
+      if (card.itemId && !p.ready.includes(card.itemId)) p.onToggle(card.itemId);
+      go(index + 1);
+    }} style={[s.primary, card.kind === "review" && r.origin === "gemini" && !p.helperChecked && { opacity: 0.45 }]}><Text style={s.primaryText}>{card.kind === "cover" ? "Let’s get ready →" : card.kind === "review" ? "Start cooking →" : "Next →"}</Text></Pressable>
+    {index > 0 && <Pressable accessibilityRole="button" onPress={() => go(index - 1)} style={s.read}><Text style={s.linkText}>← Previous card</Text></Pressable>}
   </View>;
 }
 export function measuringToolLabel(title: string): string | null {
@@ -151,6 +92,13 @@ function MeasuringSpoonArt({ label }: { label: string }) {
   </View>;
 }
 const s = StyleSheet.create({
+  cardCount: { textAlign: "right", color: "#536C80", fontSize: 14, marginVertical: 8 },
+  singleImage: { width: "100%", height: 230, overflow: "hidden", borderRadius: 22, backgroundColor: "#F7FAFE", marginBottom: 20 },
+  cardLine: { color: "#243D56", fontSize: 27, lineHeight: 37, fontWeight: "600", textAlign: "center" },
+  cautionCard: { backgroundColor: "#FCF1DD", borderColor: "#E9D6AF" },
+  imageKind: { color: "#536C80", fontSize: 12, textAlign: "center", marginBottom: 8 },
+  missingImage: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8 },
+  missingSymbol: { color: "#536C80", fontSize: 60 },
   topline: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   link: { minHeight: 48, justifyContent: "center" }, linkText: { color: "#315E83", fontWeight: "600", fontSize: 16, lineHeight: 23 },
   save: { minHeight: 44, borderRadius: 24, backgroundColor: "#DFEDF8", paddingHorizontal: 17, justifyContent: "center" },

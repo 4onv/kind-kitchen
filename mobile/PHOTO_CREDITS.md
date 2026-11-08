@@ -1,6 +1,6 @@
-# Photo credits
+# Image credits
 
-Kind Kitchen uses real photographs found through web searches. No photographic content was generated with AI. Files are bundled with the app so these pictures do not require a network connection. Cloudinary also delivers optimized copies for web screens and enlarged photos; native recipe cards remain local, and enlarged native views show their bundled photo immediately. Remote failures fall back to the same bundled photographs. Cloudinary only resizes, compresses, and selects a delivery format; it does not generate or alter the depicted content. Credits and source/licence links are available in **Settings → Photo credits**, and in enlarged step photos.
+Kind Kitchen uses 38 real photographs found through web searches and four clearly identified AI-generated ingredient illustrations requested by the user. Every image is bundled with the app and is shown directly on web and native screens, including enlarged views. Image display does not depend on Cloudinary or another image service. The optional Cloudinary adapter is retained but inactive in image display. Existing photographer credits and licence links are preserved. Credits are available in the image credits screen and enlarged image views.
 
 Food pictures are clearly labelled examples. They are not photographs of the app's exact recipes. Tool photographs identify equipment; action close-ups are labelled references, not complete safety demonstrations. Selected generated recipe names can use matching tomato-pasta, beef-taco, or Kung Pao chicken examples. Other unknown dishes use a labelled mixing-bowl reference, never an unrelated finished-meal image.
 
@@ -46,10 +46,25 @@ Food pictures are clearly labelled examples. They are not photographs of the app
 | `assets/photos/grated-carrot.jpg` | Grated carrot — Tiia Monto | [Original](https://commons.wikimedia.org/wiki/File:Grated_carrot_2.jpg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | Resized and JPEG-compressed. No generated content or retouching. Image remains under this licence. |
 | `assets/photos/grated-cheese.jpg` | Grated cheese — Mack Male from Edmonton, AB, Canada | [Original](https://commons.wikimedia.org/wiki/File:Grated_cheese_(331496238).jpg) | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) | Cropped to the named food, tool, or action; resized and JPEG-compressed. No generated content or retouching. Image remains under this licence. |
 
-The wrap photograph contains cucumber and red pepper; the app recipe uses a different filling. The older banana-and-yogurt photograph contains extra fruit and mint and is retained in the credit archive. Banana yogurt recipes now use the new bowl photograph, which shows only banana and yogurt. The cheese pizza example uses a different crust and serving size from the app's small pita pizza. These differences are disclosed in the app's captions and detailed photo descriptions. No food was digitally added, removed, or generated.
+The wrap photograph contains cucumber and red pepper; the app recipe uses a different filling. The older banana-and-yogurt photograph contains extra fruit and mint and is retained in the credit archive. Banana yogurt recipes now use the new bowl photograph, which shows only banana and yogurt. The cheese pizza example uses a different crust and serving size from the app's small pita pizza. These differences are disclosed in the app's captions and detailed photo descriptions. Within these real photographs, no food was digitally added, removed, or generated.
 
 The new beef-taco example includes lettuce, tomato, and sour cream; the Kung Pao example includes restaurant vegetables. They are serving examples only, with differences disclosed in the app. Users follow their own recipe's ingredient list. The stirring close-up shows tomato sauce, and the thermometer photo shows chicken; neither replaces the current step, its temperature target, or required helper support. The saucepan, skillet, boiling-water, cup, colander, cleanup, drying-hands, and refrigerator references are selected from the step's wording so generated guides receive relevant local photos rather than repeatedly showing an oven mitt or mixing bowl.
 
 Source and licence details checked 7 November 2026. The credited photographers do not endorse this app. Licences apply to the respective photographs and their documented edits.
 
 The 14 additional references distinguish whole, peeled, and mashed banana; plain yogurt and banana yogurt; bread, lettuce, cucumber, grated carrot, and grated cheese; a fork, marked measuring spoons, a zeroed scale, and spreading cream on bread. A result photo is not labelled an action demonstration. No verified fork-mashing or yogurt-pouring action photograph was available, so these steps use relevant food/tool references. Cold mixtures and unrelated warm dishes never use the tomato-sauce stirring photo. Explicit ingredient exclusions suppress incompatible food examples. Ingredient and tool lookup returns no photo for an uncertain match.
+
+
+
+## Generated ingredient illustrations
+
+The user explicitly requested generated images for missing ingredients. These four assets were produced with the built-in `image_gen` tool on 7 November 2026, visually reviewed, and labelled `Illustration` in the app. They are not photographs and do not establish portions, package ingredients, allergens, or food safety. No photographer attribution or Creative Commons licence is claimed for these generated assets. Existing photographs retain their original licences.
+
+| Bundled file | Depicted ingredient | Processing |
+| --- | --- | --- |
+| `assets/illustrations/cooked-potatoes.jpg` | Cooked, peeled potato pieces, used only for explicitly cooked/canned/ready-to-eat potato ingredient names | Resized to 640 × 640 and JPEG-compressed; no crop or content edits |
+| `assets/illustrations/mayonnaise.jpg` | Prepared mayonnaise condiment, not eggs or instructions for making mayonnaise | Same |
+| `assets/illustrations/yellow-mustard.jpg` | Prepared yellow mustard condiment, not greens, seeds, powder, or another variety | Same |
+| `assets/illustrations/dried-parsley.jpg` | Dried parsley flakes, not fresh parsley or other herbs | Same |
+
+The exact prompt set, generation tool, date, output paths, and processing are recorded in `assets/illustrations/provenance.json`. Prompts requested one ingredient in a plain blue bowl on a warm off-white background, a calm educational illustration style for adults, and no labels, brands, measurements, hands, or other ingredients. Unknown foods continue to return no matched image rather than borrowing an unrelated illustration.

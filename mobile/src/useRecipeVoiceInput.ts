@@ -8,6 +8,8 @@ import { allowNarrationRecording, narrationAllowsRecording } from "./voiceAudioM
 import { parseRecipeInterruption } from "./recipeCommands";
 
 type Options = {
+  desiredEnabled: boolean;
+  scopeKey: string;
   paused: boolean;
   interruptionPaused?: boolean;
   transcribeAudio: (clip: VoiceClip, signal: AbortSignal) => Promise<string>;
@@ -32,6 +34,7 @@ const check = (signal: AbortSignal) => { if (signal.aborted) throw cancelled(); 
 const MAX_BYTES = 512 * 1024;
 const MAX_MS = 8000;
 const INTERRUPT_MS = 3000;
+type ReadingSession = { spokenText: string; isCurrent: () => boolean; scopeKey: string };
 
 function browserRecognition(signal: AbortSignal, interruptionText?: string): Promise<VoiceCapture> {
   const Constructor = recognitionClass()!;
@@ -147,10 +150,15 @@ export function useRecipeVoiceInput(options: Options) {
   const latest = useRef(options); latest.current = options;
   const mounted = useRef(true);
   const active = useRef(false);
-  const foreground = useRef(true);
+  const foreground = useRef(Platform.OS === "web" ? !globalThis.document?.hidden : !["background", "inactive"].includes(AppState.currentState || "active"));
+  const permissionReady = useRef(false);
   const requestingPermission = useRef(false);
   const [state, setState] = useState<VoiceInputState>({ active: false, status: "off", error: null });
   const [interruptionError, setInterruptionError] = useState<string | null>(null);
+  const [lastError, setLastError] = useState<string | null>(null);
+  const [interruptionStatus, setInterruptionStatus] = useState<"off" | "listening" | "processing">("off");
+  const reading = useRef<ReadingSession | null>(null);
+  const interruptionCleanup = useRef<(() => Promise<void>) | null>(null);
   const recorder = useAudioRecorder({
     ...RecordingPresets.HIGH_QUALITY, sampleRate: 16000, numberOfChannels: 1, bitRate: 32000,
     isMeteringEnabled: true, directory: "cache", android: { outputFormat: "mpeg4", audioEncoder: "aac", maxFileSize: MAX_BYTES, audioSource: "voice_communication" },
@@ -204,18 +212,21 @@ export function useRecipeVoiceInput(options: Options) {
   if (!controller.current) controller.current = createVoiceInputController({
     permission: async () => {
       requestingPermission.current = true;
+      permissionReady.current = false;
       try {
         if (Platform.OS === "web") {
           if (!globalThis.navigator?.mediaDevices?.getUserMedia) throw new Error("Microphone access needs Safari or Chrome on a secure connection.");
-          // Ask only after the explicit start gesture; release the permission probe.
+          // Settings opt-in authorizes this probe; release it before capture.
           try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             stream.getTracks().forEach(track => track.stop());
           } catch { throw new Error("Allow microphone access in your browser to talk to the recipe."); }
+          permissionReady.current = true;
           return;
         }
         const permission = await requestRecordingPermissionsAsync();
         if (!permission.granted) throw new Error("Allow microphone access in your phone settings to talk to the recipe.");
+        permissionReady.current = true;
       } finally {
         requestingPermission.current = false;
       }
@@ -223,8 +234,12 @@ export function useRecipeVoiceInput(options: Options) {
     capture: signal => capture(signal),
     transcribe: (clip, signal) => latest.current.transcribeAudio(clip, signal),
     onTranscript: text => latest.current.onTranscript(text),
+    getScope: () => latest.current.scopeKey,
     onState: value => { active.current = value.active; if (mounted.current) setState(value); },
-    onError: message => latest.current.onError?.(message),
+    onError: message => {
+      if (mounted.current) setLastError(message);
+      latest.current.onError?.(message);
+    },
   });
   const input = controller.current;
   const interruptionController = useRef<ReturnType<typeof createVoiceInterruptionController> | null>(null);
@@ -232,64 +247,141 @@ export function useRecipeVoiceInput(options: Options) {
     capture: (signal, spokenText) => capture(signal, INTERRUPT_MS, spokenText),
     transcribe: (clip, signal) => latest.current.transcribeAudio(clip, signal),
     accepts: (transcript, spokenText) => parseRecipeInterruption(transcript, spokenText) !== null,
-    canListen: () => active.current && foreground.current && !latest.current.interruptionPaused && !!latest.current.onInterruption,
+    canListen: () => latest.current.desiredEnabled && active.current && permissionReady.current && foreground.current && !latest.current.interruptionPaused && !!latest.current.onInterruption,
     onInterruption: (transcript, spokenText) => latest.current.onInterruption?.(transcript, spokenText),
-    onError: message => { if (mounted.current) setInterruptionError(message); },
+    onState: value => { if (mounted.current) setInterruptionStatus(value); },
+    onError: message => {
+      if (mounted.current) { setInterruptionError(message); setLastError(message); }
+      latest.current.onError?.(message);
+    },
   });
   const interruptions = interruptionController.current;
   const interruptionOwner = useRef(0);
-  async function stopAll() {
-    interruptionOwner.current++;
-    active.current = false;
-    if (mounted.current) setInterruptionError(null);
-    await Promise.all([input.stop(), interruptions.stop()]);
-  }
-  async function suspendAll() {
-    interruptionOwner.current++;
-    await Promise.all([input.suspend(), interruptions.stop()]);
-  }
-  async function start() {
+  const startEpoch = useRef(0);
+  const pendingStart = useRef<{ epoch: number; promise: Promise<boolean> } | null>(null);
+  async function stopInterruptionCapture() {
+    // Take this capture's cleanup before yielding. A newer session owns its own
+    // counted audio hold and cannot be stopped by this old cleanup afterward.
+    const cleanup = interruptionCleanup.current;
+    interruptionCleanup.current = null;
     await interruptions.stop();
-    return input.start();
+    await cleanup?.();
   }
-  async function beginInterruption(spokenText: string, isCurrent = () => true) {
+  async function refreshInterruption() {
     const owner = ++interruptionOwner.current;
-    await interruptions.stop();
-    if (owner !== interruptionOwner.current || !isCurrent() || !active.current || !foreground.current || latest.current.interruptionPaused || !latest.current.onInterruption)
-      return async () => {};
-    setInterruptionError(null);
+    const session = reading.current;
+    await stopInterruptionCapture();
+    if (owner !== interruptionOwner.current || !session || reading.current !== session ||
+      !session.isCurrent() || session.scopeKey !== latest.current.scopeKey ||
+      !latest.current.desiredEnabled || !active.current || !permissionReady.current || !foreground.current ||
+      latest.current.interruptionPaused || !latest.current.onInterruption) return;
+    if (mounted.current) setInterruptionError(null);
     const releaseAudio = allowNarrationRecording();
-    const finish = await interruptions.begin(spokenText, isCurrent);
+    const finish = await interruptions.begin(session.spokenText, () =>
+      reading.current === session && session.scopeKey === latest.current.scopeKey && session.isCurrent());
     let ended = false;
-    return async () => {
+    const cleanup = async () => {
       if (ended) return; ended = true;
       await finish();
       releaseAudio();
       if (Platform.OS !== "web") await setAudioModeAsync({ allowsRecording: narrationAllowsRecording() }).catch(() => {});
-      if (mounted.current && interruptionOwner.current === owner) setInterruptionError(null);
+    };
+    if (owner !== interruptionOwner.current || reading.current !== session || !session.isCurrent()) { await cleanup(); return; }
+    interruptionCleanup.current = cleanup;
+  }
+  async function stopAll() {
+    startEpoch.current++;
+    interruptionOwner.current++;
+    active.current = false;
+    if (mounted.current) setInterruptionError(null);
+    await Promise.all([input.stop(), stopInterruptionCapture()]);
+  }
+  async function suspendAll() {
+    interruptionOwner.current++;
+    reading.current = null;
+    await Promise.all([input.suspend(), stopInterruptionCapture()]);
+  }
+  function start(): Promise<boolean> {
+    const epoch = startEpoch.current;
+    if (pendingStart.current?.epoch === epoch) return pendingStart.current.promise;
+    const work = (async () => {
+      if (!foreground.current) return false;
+      if (!active.current) await stopInterruptionCapture();
+      if (epoch !== startEpoch.current || !foreground.current) return false;
+      if (!active.current && mounted.current) setLastError(null);
+      await input.start();
+      if (epoch !== startEpoch.current) return false;
+      if (active.current && permissionReady.current) await refreshInterruption();
+      return epoch === startEpoch.current && active.current && permissionReady.current;
+    })();
+    const task = { epoch, promise: work.finally(() => { if (pendingStart.current === task) pendingStart.current = null; }) };
+    pendingStart.current = task;
+    return task.promise;
+  }
+  async function beginInterruption(spokenText: string, isCurrent = () => true) {
+    // Keep the reading descriptor even when voice control is currently off, so
+    // enabling Settings during a reading can start its guarded wake listener.
+    const session: ReadingSession = { spokenText, isCurrent, scopeKey: latest.current.scopeKey };
+    reading.current = session;
+    await refreshInterruption();
+    let ended = false;
+    return async () => {
+      if (ended) return; ended = true;
+      if (reading.current !== session) return;
+      reading.current = null;
+      interruptionOwner.current++;
+      await stopInterruptionCapture();
+      if (mounted.current && !reading.current) setInterruptionError(null);
     };
   }
   useEffect(() => { input.setPaused(options.paused); }, [input, options.paused]);
-  useEffect(() => { if (options.interruptionPaused) void interruptions.stop(); }, [interruptions, options.interruptionPaused]);
+  useEffect(() => { void refreshInterruption(); }, [options.interruptionPaused]);
+  useEffect(() => {
+    if (options.desiredEnabled) void start(); else void stopAll();
+  }, [options.desiredEnabled]);
+  useEffect(() => {
+    // The scope callback also rejects results synchronously before this effect.
+    void input.invalidate();
+    if (reading.current && reading.current.scopeKey !== options.scopeKey) {
+      reading.current = null;
+      interruptionOwner.current++;
+      void stopInterruptionCapture();
+    }
+  }, [input, options.scopeKey]);
   useEffect(() => {
     mounted.current = true;
+    const setForeground = (value: boolean) => {
+      foreground.current = value;
+      void input.setForeground(value);
+      if (!value) {
+        startEpoch.current++;
+        interruptionOwner.current++;
+        void stopInterruptionCapture();
+      } else if (latest.current.desiredEnabled) {
+        // Foregrounding never re-prompts while an enabled session is paused.
+        if (active.current) void refreshInterruption(); else void start();
+      }
+    };
+    // Fast Refresh/Strict Mode may rerun this effect after its cleanup. Read the
+    // actual app state again rather than retaining cleanup's false marker.
+    setForeground(Platform.OS === "web" ? !globalThis.document?.hidden : !["background", "inactive"].includes(AppState.currentState || "active"));
     const listener = AppState.addEventListener("change", value => {
       // iOS permission sheets can briefly mark the foreground app inactive.
-      if (value === "active") foreground.current = true;
+      if (value === "active") setForeground(Platform.OS !== "web" || !globalThis.document?.hidden);
       if (value === "background" || (value === "inactive" && !requestingPermission.current)) {
-        foreground.current = false; void stopAll();
+        setForeground(false);
       }
     });
     const hidden = () => {
-      foreground.current = !globalThis.document?.hidden;
-      if (!foreground.current) void stopAll();
+      setForeground(!globalThis.document?.hidden);
     };
     if (Platform.OS === "web") document.addEventListener("visibilitychange", hidden);
     return () => {
       mounted.current = false; listener.remove();
       if (Platform.OS === "web") document.removeEventListener("visibilitychange", hidden);
-      foreground.current = false; void stopAll();
+      foreground.current = false; reading.current = null; void stopAll();
     };
   }, [input]);
-  return { ...state, error: state.error || interruptionError, start, stop: stopAll, suspend: suspendAll, resume: input.resume, beginInterruption };
+  return { ...state, status: state.active && interruptionStatus !== "off" ? interruptionStatus : state.status,
+    error: state.error || interruptionError || lastError, start, stop: stopAll, suspend: suspendAll, resume: input.resume, beginInterruption };
 }

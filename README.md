@@ -10,18 +10,18 @@ Expo Go preview access is limited to the project owner and members of its Expo o
 
 ## What the phone app does
 
-- Four starter recipes with 67 small steps, plus Gemini recipe requests that create new guided recipes with ingredient checklists and plain-language explanations.
+- Four starter recipes with 67 small steps, plus Gemini recipe requests that create new guided recipes with preparation cards and plain-language explanations.
 - One action at a time, tappable explanations of cooking words, teaspoons, tablespoons, and cups.
-- Picture checklists split preparation into Ingredients, Tools, and Ready. Cooking screens page independent sentences without separating safety conditions; read-aloud and voice replies remain optional.
+- Preparation shows one card at a time: the recipe title and image, label/allergen checks, each food name and its amount on separate cards, each tool, and helper review. Cooking shows a title card followed by short instruction cards, with one relevant image per card. Measurement help opens separately.
 - Visual skill lessons explain marked spoons, metric cups, level measurements, liquid marks, and scales. Step-specific skill cards open Learn and return to the same cooking step and timer.
 - Offline skill search in Learn, including related cooking words and explanations from saved recipes.
 - Safety checks before risky actions; knife and hot-oven instructions require a trusted helper acknowledgement.
 - Read-aloud guidance, slower voice, larger instructions, screen-reader labels, and Reduced Motion support.
-- A browsable recipe library, allergy labels, ingredient and equipment checklists, saved favourites, resumable progress, and foreground timers with an offline completion chime.
+- A browsable recipe library, allergy labels, ingredient and equipment cards, saved favourites, resumable progress, and foreground timers with an offline completion chime.
 - Ask Gemini for a recipe by name or ingredients. New recipes include timers, vocabulary help, safety gates, and a helper review before cooking; accepted results save on the phone.
 - Exact searches for Kung Pao Chicken, Taco/Tacos, and Fries reuse Gemini-drafted guides with edited instructions. Fries uses a clearly named frozen product and oven method. They open without another provider call; modified requests still use Gemini.
 - ElevenLabs natural narration through the hosted API, with built-in device voice as an automatic fallback and an offline option.
-- Opt-in voice commands on recipe and cooking screens: read ingredients, start cooking, finish or repeat a step, explain a known word, and control timers. During narration, interrupt with “Hey Kitchen, pause”, “Hey Kitchen, next step”, or “Hey Kitchen, repeat”, or tap Pause reading. Native recognition takes a short recording plus network processing; it is not instantaneous. Listening stops when the app leaves the foreground. Safety checks need explicit confirmation; voice commands cannot skip them or an unfinished timer.
+- Voice control is an optional, remembered setting. While enabled, it keeps attempting to listen in the foreground, pauses in the background, and resumes on return. Turning it off stops capture. During narration, use a complete wake phrase such as “Hey Kitchen, pause”, “Hey Kitchen, next step”, or “Hey Kitchen, repeat”, or tap Pause reading. Native recognition has recording and network-processing gaps; it is not gapless. Safety checks need explicit confirmation; voice commands cannot skip them or an unfinished timer.
 - Recent searches stored privately for each signed installation in the hosted database, with local history available offline. Reopen, filter, or clear searches without deleting saved recipes.
 
 ## Start developing
@@ -41,7 +41,7 @@ Published connected features use the [hosted API](server/CLOUD.md), with signed 
 node --env-file=server/.env server/index.mjs
 ```
 
-The app includes 37 real photographs; see [photo credits](mobile/PHOTO_CREDITS.md). Context matching chooses relevant food or tool references without inventing exact action demonstrations. Accurate code-drawn measurement diagrams are labelled as illustrations, never actual size. Cloudinary optimizes web photos and enlarged views, with bundled fallback copies. Native recipe cards remain local for immediate offline access. AI-generated imagery is not used. See [hackathon integrations and offers](docs/HACKATHON_INTEGRATIONS.md).
+The app includes 38 real photographs and four clearly labelled AI-generated ingredient illustrations, created with the user's permission; see [image credits](mobile/PHOTO_CREDITS.md). Images are bundled and displayed directly on web and native screens, including enlarged views, without waiting for an image service. Context matching chooses relevant food or tool references without inventing exact action demonstrations. Code-drawn measurement diagrams are labelled as illustrations, never actual size. The Cloudinary adapter is retained but inactive by default. See [hackathon integrations and offers](docs/HACKATHON_INTEGRATIONS.md).
 
 Provider keys stay on the server. Never commit `.env` files or put provider keys into `EXPO_PUBLIC_*` variables. The app stores its short-lived cloud session in SecureStore. The public demo has conservative usage caps; broad production release still needs device attestation, account controls, and partner usability review.
 
@@ -54,13 +54,13 @@ npm test
 npx expo export --platform all
 ```
 
-Search corrects common food-word typos before matching. Ready recipes and previously completed requests are reused without another Gemini call. New requests use Gemini 3.1 Flash-Lite first, with 3.6 Flash available as fallback; both attempts share a 60-second deadline. Full requests retain dietary modifiers when caching.
+Search corrects common food-word typos before matching. Ready recipes and previously completed requests are reused without another Gemini call. Validated shared guides persist for reuse by other installations, while personal search history remains private. Full requests retain toppings, dietary modifiers and serving amounts when matching. New requests use Gemini 3.1 Flash-Lite first, with 3.6 Flash available as fallback; both attempts share a 60-second deadline. New guides support up to 100 separate actions, usually 12 words or fewer per action; essential measurements and safety details are never truncated to meet that target.
 
 Tests cover recipe references, helper gates, measurements, API authentication, validation, rate limits, provider fallbacks, narration caching, and cancellation during speech requests or playback.
 
 ## Current boundaries
 
-This is a development prototype with starter recipes, Gemini-created recipe drafts, real sourced photographs, and spoken instructions. It does not yet provide unrestricted recipe imports, real demonstration videos, cloud accounts, or background timer notifications. Voice commands use a defined set of phrases, not unrestricted cooking conversation. Browser speech recognition or Gemini transcription needs network access; native microphone behavior still needs physical-device testing. App Store signing and submission have not been performed. Live Gemini requests have produced validated banana-yogurt, pasta, and taco guides. Ordinary meat dishes use clearly disclosed fully cooked ingredients; unsupported cooking methods remain restricted. Provider outages or drafts that fail instruction checks can still prevent generation. Starter and locally saved recipes remain usable. ElevenLabs narration is connected; the phone voice also works offline.
+This is a development prototype with starter recipes, Gemini-created recipe drafts, sourced photographs, labelled ingredient illustrations, and spoken instructions. Public HTTPS recipe webpages can be imported only when the provider confirms that it retrieved the page; video and reel import is not supported. It does not provide demonstration videos, cloud accounts, or background timer notifications. Voice commands use a defined set of phrases, not unrestricted cooking conversation. Browser speech recognition or Gemini transcription needs network access; native microphone behavior still needs physical-device testing. App Store signing and submission have not been performed. Live Gemini requests have produced validated banana-yogurt, pasta, and taco guides. Ordinary meat dishes use clearly disclosed fully cooked ingredients; unsupported cooking methods remain restricted. Provider outages or drafts that fail instruction checks can still prevent generation. Starter and locally saved recipes remain usable. ElevenLabs narration is connected; the phone voice also works offline.
 
 Recipes and accessibility need partner review and testing with intended users before independent real-world cooking. An in-app acknowledgement cannot verify that a helper is present. UI text addresses adults respectfully and supports choice and independence.
 

@@ -3,14 +3,15 @@ import type { Visual } from "./types";
 
 export type KitchenPhoto = {
   id: string;
+  kind?: "illustration";
   source: ImageSourcePropType;
   title: string;
   caption: string;
   description: string;
   author: string;
-  sourceUrl: string;
-  license: string;
-  licenseUrl: string;
+  sourceUrl?: string;
+  license?: string;
+  licenseUrl?: string;
   changes: string;
 };
 
@@ -25,6 +26,46 @@ const resized =
   "Resized and JPEG-compressed for the app. No generated content.";
 
 export const photos: Record<string, KitchenPhoto> = {
+  cookedPotatoes: {
+    id: "cookedPotatoes",
+    kind: "illustration",
+    source: require("../assets/illustrations/cooked-potatoes.jpg"),
+    title: "Cooked, peeled potatoes",
+    caption: "Illustration: cooked, peeled potato pieces. Use the amount in your recipe.",
+    description: "AI-generated ingredient illustration of pale cooked, peeled potato pieces in a blue bowl. For canned potatoes, check that your own package says fully cooked and ready to eat, and drain them as instructed. This image cannot show whether your own potatoes are cooked or safe to eat.",
+    author: "AI-generated for Kind Kitchen with the built-in image generation tool",
+    changes: "Generated on 7 November 2026; resized to 640 pixels and JPEG-compressed. Not a photograph or portion guide.",
+  },
+  mayonnaise: {
+    id: "mayonnaise",
+    kind: "illustration",
+    source: require("../assets/illustrations/mayonnaise.jpg"),
+    title: "Prepared mayonnaise",
+    caption: "Illustration: smooth, creamy mayonnaise. Check your own package label.",
+    description: "AI-generated ingredient illustration of prepared mayonnaise, an ivory-white creamy condiment, in a blue bowl. This shows the condiment, not eggs or instructions for making it. Check your own package for ingredients and allergens, and use your recipe's amount.",
+    author: "AI-generated for Kind Kitchen with the built-in image generation tool",
+    changes: "Generated on 7 November 2026; resized to 640 pixels and JPEG-compressed. Not a photograph or portion guide.",
+  },
+  yellowMustard: {
+    id: "yellowMustard",
+    kind: "illustration",
+    source: require("../assets/illustrations/yellow-mustard.jpg"),
+    title: "Prepared yellow mustard",
+    caption: "Illustration: yellow mustard condiment. Use the amount in your recipe.",
+    description: "AI-generated ingredient illustration of smooth golden-yellow mustard condiment in a blue bowl. This is prepared yellow mustard, not mustard greens, seeds, powder, or a different mustard variety. Check your own package label and use your recipe's amount.",
+    author: "AI-generated for Kind Kitchen with the built-in image generation tool",
+    changes: "Generated on 7 November 2026; resized to 640 pixels and JPEG-compressed. Not a photograph or portion guide.",
+  },
+  driedParsley: {
+    id: "driedParsley",
+    kind: "illustration",
+    source: require("../assets/illustrations/dried-parsley.jpg"),
+    title: "Dried parsley flakes",
+    caption: "Illustration: small, dry parsley flakes. This is not fresh parsley.",
+    description: "AI-generated close-up ingredient illustration of small, crinkled olive-green dried parsley flakes in a blue bowl. It is not actual size and does not show a portion to measure. Use dried parsley and the amount in your recipe; fresh leaves are a different ingredient form.",
+    author: "AI-generated for Kind Kitchen with the built-in image generation tool",
+    changes: "Generated on 7 November 2026; resized to 640 pixels and JPEG-compressed. Not a photograph or portion guide.",
+  },
   wash: {
     id: "wash",
     source: require("../assets/photos/wash.jpg"),
@@ -518,6 +559,12 @@ const alternativeDairy = /\b(vegan|dairy free|plant based|coconut|almond|soy|soy
 export function getIngredientPhoto(name: string): KitchenPhoto | null {
   let text = textOf(name);
   if (/\b(without|no|free from|flavou?red|flavou?ring|powder|flour|juice|smoothie|cake|pancake|muffin|ice cream)\b/.test(text)) return null;
+  const prepared = text.replace(/[(),]/g, " ").replace(/\s+/g, " ").trim();
+  // Preserve preparation state: raw potatoes, fresh herbs and other condiments must not borrow these images.
+  if (/\b(canned|cooked|ready to eat)\b/.test(prepared) && /^(?:(?:canned|fully cooked|cooked|ready to eat|drained|rinsed|peeled|diced|sliced|small|whole)\s+)*potato(?:es)?(?:\s+(?:drained|rinsed|peeled|diced|sliced|pieces))*$/.test(prepared)) return photos.cookedPotatoes;
+  if (/^(?:(?:prepared|regular|plain|store bought|commercial|ready to eat)\s+)*(?:mayonnaise|mayo)$/.test(prepared)) return photos.mayonnaise;
+  if (/^(?:(?:prepared|ready to eat|bottled|regular|smooth|classic|american)\s+)*yellow mustard$/.test(prepared)) return photos.yellowMustard;
+  if (/^(?:(?:dried|dry)\s+parsley(?:\s+(?:flakes|leaves))?|parsley\s+flakes)$/.test(prepared)) return photos.driedParsley;
   // Preparation labels do not change the pictured ingredient; dietary qualifiers do.
   text = text.replace(/^(?:(?:pre washed|ready to eat)\s*,?\s*)+/, "").trim();
   if (/^(?:(?:canned|drained|rinsed|cooked|ready to eat|whole)\s+)*(?:chickpeas?|garbanzo beans?)$/.test(text)) return photos.chickpeas;
@@ -603,6 +650,19 @@ export function getGuidePhoto(kind: Visual, recipeId?: string, context: PhotoCon
     if (/\b(skillet|pan|wok)\b/.test(action)) return photos.pan;
     if (/\b(pot|saucepan)\b/.test(action)) return photos.saucepan;
   }
+
+  const ingredientFocus = title.replace(/^(?:get|gather|add|open|find|set out|take out|put in|sprinkle|stir|mix|spread|measure)\s+(?:the\s+)?/, "").replace(/\s+(?:gently|slowly)$/, "");
+  let namedIngredient = getIngredientPhoto(ingredientFocus);
+  // A short title may omit preparation details, but the complete step must establish them.
+  if (/^potato(?:es)?$/.test(ingredientFocus) && /\b(canned|cooked|ready to eat)\b/.test(action)) namedIngredient = photos.cookedPotatoes;
+  if (ingredientFocus === "parsley" && /\bdried parsley\b/.test(action)) namedIngredient = photos.driedParsley;
+  if (ingredientFocus === "mustard" && /\byellow mustard\b/.test(action)) namedIngredient = photos.yellowMustard;
+  const incompatible = /\b(without|free from|no|vegan|egg free|plant based)\b/.test(action)
+    || (namedIngredient?.id === "cookedPotatoes" && /\b(raw|uncooked|sweet potatoes|fries|chips)\b/.test(action))
+    || (namedIngredient?.id === "driedParsley" && /\b(fresh|basil|oregano)\b/.test(action))
+    || (namedIngredient?.id === "yellowMustard" && /\b(greens|seeds|powder|dijon|honey|brown)\b/.test(action))
+    || (namedIngredient?.id === "mayonnaise" && /\b(chipotle|spicy|sriracha)\b/.test(action));
+  if (namedIngredient?.kind === "illustration" && !incompatible && !/\b(knife|knives|hot|oven|skillet|pan|pot|boiling)\b/.test(action) && ["gather", "spread", "measure", "mix"].includes(kind)) return namedIngredient;
 
   const mixing = /\b(stir(?:s|ring)?|mix(?:es|ing)?)\b/.test(title) || kind === "mix";
   const bananaYogurt = mealPhoto.id === "bananaYogurt" || (/\bbananas?\b/.test(action) && /\byogh?urt\b/.test(action) && !alternativeDairy.test(action) && !/\b(flour|batter|dough|cakes?|pancakes?|muffins?|smoothies?|granola)\b/.test(action + " " + meal));

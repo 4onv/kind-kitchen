@@ -7,7 +7,7 @@ Checked against the [event's MLH page](https://www.mlh.com/events/communihacks) 
 | Gemini | Creates structured cooking guides and transcribes short voice commands; the app validates guides and uses deterministic command handling. | Connected. |
 | ElevenLabs | Reads instructions, ingredient lists, and command responses aloud. | Connected, with device-voice fallback. |
 | Tiger Data | Could store recent searches and analyze which guides people return to. | Account registered; no database service connected. Current history uses the hosted D1 database. |
-| Cloudinary | Delivers the existing real photographs through its CDN: 640px web cards and 1280px enlarged views, with automatic format/quality optimization and bundled fallbacks. Native cards stay local for immediate offline use. | Connected to the `rmhwgovd` product environment. No generated imagery or API secret in the app. |
+| Cloudinary | An optional adapter can optimize allowlisted photographs through its CDN. | Adapter retained but inactive by default. Current web/native screens and enlarged views display bundled images directly; Cloudinary is not an active delivery integration. |
 | Vultr | Could host a PostgreSQL-compatible API for Tiger Data if needed. | Not connected; existing app hosting already works independently. |
 
 ## Offers relevant to this team
@@ -18,9 +18,17 @@ Checked against the [event's MLH page](https://www.mlh.com/events/communihacks) 
 
 The event includes Gemini, ElevenLabs, Tiger Data, Vultr, and Cloudinary prize categories. Adding an unrelated dependency just to list a sponsor is not a useful product integration. The current deployment does not use Tiger Data yet.
 
-## Cloudinary delivery
+## Images and optional Cloudinary delivery
 
-The [documented remote-fetch API](https://cloudinary.com/documentation/fetch_remote_images) uses a fixed map of 23 real photos already hosted publicly by Kind Kitchen. It never accepts user-supplied source URLs. The measured pizza photo decreased from 167,948 bytes to 45,304 bytes at 640px with a JPEG response. Actual savings vary with the photograph and negotiated format. Original credits, license links, accessible descriptions, and local copies are preserved. Only resizing, compression, and format negotiation are used.
+Current screens use 38 bundled real photographs and four clearly labelled AI-generated ingredient illustrations created with the user's permission. Images display directly on web and native platforms, including enlarged views, without waiting for Cloudinary. Source credits, licence links and accessible descriptions remain available; generated illustrations have separate provenance and are not presented as photographs or actual cooking demonstrations.
+
+The retained adapter uses Cloudinary's [documented remote-fetch API](https://cloudinary.com/documentation/fetch_remote_images) with a fixed allowlist of publicly hosted Kind Kitchen photographs, never arbitrary user-supplied image URLs. An earlier adapter check reduced a pizza photo from 167,948 bytes to 45,304 bytes at 640px with a JPEG response; that result describes the optional adapter, not current default delivery. Only resizing, compression and format negotiation are configured. Re-enabling it would need a deliberate code change and delivery checks before claiming an active sponsor integration.
+
+## Guided cooking and voice
+
+Preparation and cooking use one card and one relevant image at a time. Food names and amounts have separate preparation cards; tools, allergen checks and helper review also have their own cards. Cooking begins with a title card and then short action pages, with measurement help available separately. Gemini requests up to 100 concrete actions, usually 12 words or fewer, while retaining exact measurements, helper roles, safety conditions and timers.
+
+Public recipe webpage import uses Gemini URL Context and requires confirmed retrieval metadata. It does not import videos or reels. Voice control is a remembered opt-in setting: foreground listening attempts repeat, backgrounding pauses them, and returning resumes them while enabled. Native recording and transcription have gaps; this is not continuous streaming recognition. During narration only a complete wake phrase can interrupt. Turning the setting off stops capture, and voice navigation cannot bypass helper gates or unfinished timers.
 
 ## Database hosting constraint
 

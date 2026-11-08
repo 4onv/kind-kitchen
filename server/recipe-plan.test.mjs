@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   validateRecipePlan,
+  recipeSchema,
   normalizeMetricCupLabels,
   generateRecipePlan,
   RecipePlanError,
@@ -98,6 +99,88 @@ const response = (recipe, metadata = {}) =>
       },
     ],
   });
+
+test("a detailed 100-action guide preserves amounts, timers and sequential IDs without truncation", async () => {
+  const draft = fixture();
+  draft.servings = 6;
+  draft.ingredients[1].amount = "46 tablespoons (690 mL)";
+  // Forty-four extra measured spoonfuls plus the original two. Each measure and
+  // transfer gets its own screen, exercising the actual larger guide boundary.
+  const spoonfuls = Array.from({ length: 44 }, (_, index) => [
+    { title: `Measure spoonful ${index + 3}`, instruction: "Fill the 15 mL measuring spoon with yogurt.", visual: "measure", terms: [], timer: null, safety: null },
+    { title: `Add spoonful ${index + 3}`, instruction: "Tip the measured yogurt into the bowl.", visual: "measure", terms: [], timer: null, safety: null },
+  ]).flat();
+  draft.steps.splice(9, 0, ...spoonfuls);
+  assert.equal(draft.steps.length, 100);
+  let calls = 0;
+  const { recipe } = await generateRecipePlan("banana yogurt for six", {
+    config: { GEMINI_API_KEY: "test" },
+    fetchImpl: async () => { calls++; return response(draft); },
+  });
+  assert.equal(calls, 1);
+  assert.equal(recipe.steps.length, 100);
+  assert.deepEqual(recipe.steps.map(step => step.id), Array.from({ length: 100 }, (_, index) => `${recipe.id}-step-${index + 1}`));
+  assert.deepEqual(recipe.steps.map(step => step.instruction), draft.steps.map(step => step.instruction));
+  assert.equal(recipe.steps[0].timer, 20);
+  assert.equal(recipe.ingredients[1].amount, "46 tablespoons (690 mL)");
+  assert.equal(recipeSchema.properties.recipe.properties.steps.maxItems, 100);
+  draft.steps.push({ ...draft.steps[1] });
+  assert.throws(() => validateRecipePlan(draft), error => error.status === 502 && /8-100/.test(error.validationIssue));
+});
+
+test("new guides repair definite combined actions while legacy cache validation remains compatible", async () => {
+  const draft = fixture();
+  draft.steps[5].instruction = "Measure 1 tablespoon (15 mL) of yogurt, then tip it into the bowl.";
+  draft.steps.splice(6, 1);
+  assert.doesNotThrow(() => validateRecipePlan(draft), "Style alone must not invalidate an existing safe cache entry");
+  assert.throws(() => validateRecipePlan(draft, [], { requireAtomicActions: true }), error => /Step 6.*separate physical actions/.test(error.validationIssue));
+  const corrected = fixture();
+  corrected.steps[5].instruction = "Fill the 15 mL measuring spoon with yogurt.";
+  corrected.steps[6].instruction = "Tip the measured yogurt into the bowl.";
+  let calls = 0, repair;
+  const result = await generateRecipePlan("banana yogurt", {
+    config: { GEMINI_API_KEY: "test" },
+    fetchImpl: async (_url, options) => {
+      calls++;
+      if (calls === 2) repair = JSON.parse(options.body).contents[0].parts[0].text;
+      return response(calls === 1 ? draft : corrected);
+    },
+  });
+  assert.equal(calls, 2); assert.equal(result.recipe.steps.length, draft.steps.length + 1);
+  assert.match(repair, /Step 6.*separate physical actions/);
+  assert.match(repair, /Preserve every quantity, destination, timer and safety condition/);
+  assert.match(repair, /Do not delete or truncate an action/);
+  assert.match(repair, /BEGIN_RECIPE_DATA/);
+  assert.equal(result.recipe.steps[5].instruction, corrected.steps[5].instruction);
+  assert.equal(result.recipe.steps[6].instruction, corrected.steps[6].instruction);
+});
+
+test("atomic-action checks distinguish actual extra actions from ingredients, measurements and safety qualifiers", () => {
+  const safety = { title: "Your helper handles the tray", message: "The tray may be hot. Stay at the table while your helper handles it.", helper: true };
+  const examples = [
+    { instruction: "Stir the banana and yogurt with the spoon." },
+    { instruction: "Mix the banana and dry oats in the bowl." },
+    { instruction: "Measure the yogurt and mix of fruit with the measuring cup." },
+    { instruction: "Measure 1.5 tablespoons (22.5 mL) of yogurt with the measuring spoon." },
+    { instruction: "Wait for 20 seconds while your helper watches the bowl.", timer: 20, safety },
+    { instruction: "Your helper puts the tray on the table. Do not touch the hot tray.", safety },
+    { instruction: "If the bowl is cool, place the bowl on the table." },
+  ];
+  for (const example of examples) {
+    const draft = fixture(); Object.assign(draft.steps[5], example);
+    assert.doesNotThrow(() => validateRecipePlan(draft, [], { requireAtomicActions: true }), example.instruction);
+  }
+  for (const instruction of [
+    "Measure the yogurt and put the measured yogurt into the bowl.",
+    "Fill the spoon. Tip the measured yogurt into the bowl.",
+    "Place the bowl on the table; add the measured yogurt.",
+    "Your helper lifts the hot bowl and places the hot bowl on the table.",
+  ]) {
+    const draft = fixture(); draft.steps[5].instruction = instruction;
+    if (/helper/.test(instruction)) draft.steps[5].safety = safety;
+    assert.throws(() => validateRecipePlan(draft, [], { requireAtomicActions: true }), error => /separate physical actions/.test(error.validationIssue), instruction);
+  }
+});
 
 test("counted food slices do not trigger a knife warning, while cutting and hot portions still do", () => {
   const recipe = fixture();
@@ -553,7 +636,9 @@ test("one correction repairs an invalid guide, uses the remaining budget, and ca
   assert.match(policy, /74°C.*165°F/);
   assert.match(policy, /deep-frying/);
   assert.match(policy, /Each step|Every step/);
-  assert.match(policy, /8-20 words/);
+  assert.match(policy, /12 words or fewer/);
+  assert.match(policy, /Use 8-100 very small steps/);
+  assert.match(policy, /More words are allowed when a complete measurement, helper role or safety condition needs them/);
   assert.match(policy, /Never shorten by removing a safety check or needed detail/);
   assert.ok(repair.indexOf("\nSpecific validation failure:") < 1400, "Repair reminders must not duplicate the whole system policy.");
   const opening = "\nBEGIN_RECIPE_DATA\n", closing = "\nEND_RECIPE_DATA";

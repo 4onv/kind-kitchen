@@ -23,7 +23,7 @@ export default function PhotoCreditsModal({
       <SafeAreaView style={styles.safe} accessibilityViewIsModal>
         <View style={styles.header}>
           <Text accessibilityRole="header" style={styles.title}>
-            Photo credits
+            Image credits
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -35,10 +35,10 @@ export default function PhotoCreditsModal({
         </View>
         <ScrollView contentContainerStyle={styles.content}>
           <Text style={styles.body}>
-            Real photographs, shared by their photographers. Food photos are
-            examples; follow your recipe's ingredient list and steps. Tool
-            photos identify equipment and do not demonstrate a cooking
-            technique.
+            Real photographs and AI-generated ingredient illustrations are
+            identified separately below. Food images are examples; follow your
+            recipe's ingredient list and amounts. Tool images identify equipment
+            and do not demonstrate a cooking technique.
           </Text>
           {photoCredits.map((photo) => (
             <View key={photo.id} style={styles.entry}>

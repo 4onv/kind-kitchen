@@ -25,7 +25,8 @@ import SkillLesson from "./src/SkillLesson";
 import MeasurementGuide, { hasMeasurementGuide } from "./src/MeasurementGuide";
 import StepSkills from "./src/StepSkillCards";
 import { getStepSkills } from "./src/stepSkills";
-import { instructionParts } from "./src/instructionParts";
+import { cookingParts, readingParts } from "./src/instructionParts";
+import { preparationCards } from "./src/preparationCards";
 import KitchenHero from "./src/KitchenHero";
 import RecipeCard from "./src/RecipeCard";
 import {
@@ -65,7 +66,6 @@ import { searchLearningTerms } from "./src/learningSearch";
 import { normalizeRecipeQuery } from "./src/recipeQuery.mjs";
 import { matchesExactRecipe, recipeSearchRequestKey, recipeRetryDeadline, rememberRecipeRequest, requestedRecipeId, requestNeedsExactMatch, restoreRecipeRequests, type RecipeRequest, type RecipeSearchRequest } from "./src/recipeSearchState";
 import { useRecipeVoiceInput } from "./src/useRecipeVoiceInput";
-import RecipeVoiceControls from "./src/RecipeVoiceControls";
 import { narrationWithoutWakePhrase, parseRecipeCommand, parseRecipeInterruption, planRecipeCommand, recipeStepSpeech, type CommandContext } from "./src/recipeCommands";
 import RecentSearches from "./src/RecentSearches";
 import { useRecipeHistory } from "./src/useRecipeHistory";
@@ -162,6 +162,11 @@ function ReadButton({
 function Kitchen() {
   const { width: windowWidth } = useWindowDimensions();
   const [instructionPart, setInstructionPart] = useState(0);
+  const [preparationCard, setPreparationCard] = useState(0);
+  const [safetyPart, setSafetyPart] = useState(0);
+  const [stepHelp, setStepHelp] = useState(false);
+  const [voiceControl, setVoiceControl] = useState(false);
+  const [voiceSettingsOpen, setVoiceSettingsOpen] = useState(false);
   const [learnOverlay, setLearnOverlay] = useState(false);
   const learnScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const termScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -241,13 +246,21 @@ function Kitchen() {
     searchAbort = useRef<AbortController | null>(null);
   const recipe = recipes.find((r) => r.id === selected) || recipes[0],
     current = recipe.steps[step] || recipe.steps[0];
-  const parts = instructionParts(current.instruction);
+  const parts = cookingParts(current);
   const part = Math.min(instructionPart, Math.max(0, parts.length - 1));
   const partText = parts[part] || current.instruction;
+  const prepCards = preparationCards(recipe);
+  const prepIndex = Math.min(preparationCard, prepCards.length - 1);
+  const safetyCards = current.safety ? [current.safety.title, ...readingParts(current.safety.message)] : [];
+  const safetyIndex = Math.min(safetyPart, Math.max(0, safetyCards.length - 1));
+  const safetyText = safetyCards[safetyIndex] || "";
   const stepSkills = getStepSkills(current, [...builtinTerms, ...(recipe.glossary || [])]);
   const voiceInput = useRecipeVoiceInput({
-    paused: speaking || !!term || learnOverlay || lesson || showCredits || (screen !== "detail" && screen !== "cook"),
-    interruptionPaused: !!term || learnOverlay || lesson || showCredits || (screen !== "detail" && screen !== "cook"),
+    desiredEnabled: loaded && voiceControl,
+    scopeKey: [screen, selected, step, part, prepIndex, safetyIndex, term?.id || "", learnOverlay, lesson, showCredits, stepHelp, voiceSettingsOpen].join(":"),
+    paused: speaking,
+    interruptionPaused: false,
+    onError: message => { setVoiceControl(false); setNotice(message); },
     onTranscript: handleVoiceCommand,
     onInterruption: handleVoiceInterruption,
     transcribeAudio: async (clip, signal) => {
@@ -272,8 +285,8 @@ function Kitchen() {
     return savedRecipe ? [{ id: item.recipeId + ":" + item.normalizedQuery, originalQuery: item.originalQuery, normalizedQuery: item.normalizedQuery, recipeId: item.recipeId, recipeTitle: savedRecipe.title, createdAt: 0 }] : [];
   });
   const txt = [styles.body, large && styles.large];
-  const stateSnapshot = useRef({ favorites, history, large, slow, voice, naturalVoice, resume, customRecipes, recipeRequests });
-  stateSnapshot.current = { favorites, history, large, slow, voice, naturalVoice, resume, customRecipes, recipeRequests };
+  const stateSnapshot = useRef({ favorites, history, large, slow, voice, voiceControl, naturalVoice, resume, customRecipes, recipeRequests });
+  stateSnapshot.current = { favorites, history, large, slow, voice, voiceControl, naturalVoice, resume, customRecipes, recipeRequests };
   useEffect(() => {
     (async () => {
       const s = await readState();
@@ -301,6 +314,7 @@ function Kitchen() {
         setLarge(s.large === true);
         setSlow(s.slow !== false);
         setVoice(s.voice === true);
+        setVoiceControl(s.voiceControl === true);
         setNaturalVoice(s.naturalVoice !== false);
         if (
           s.resume &&
@@ -380,6 +394,7 @@ function Kitchen() {
     large,
     slow,
     voice,
+    voiceControl,
     naturalVoice,
     resume,
     customRecipes,
@@ -396,6 +411,8 @@ function Kitchen() {
   useEffect(() => {
     voiceCommandEpoch.current++;
     setSafetyReady(false);
+    setSafetyPart(0);
+    setStepHelp(false);
     setInstructionPart(0);
     setNotice(message => message.startsWith("Timer finished.") ? "" : message);
     stopTimerSound();
@@ -412,9 +429,7 @@ function Kitchen() {
       );
       if (voice || voiceInput.active)
         void narrate(
-          voiceInput.active ? recipeStepSpeech({ ...voiceContext(0), safetyAccepted: false }) : current.safety
-            ? current.safety.message
-            : current.title + ". " + (instructionParts(current.instruction)[0] || current.instruction),
+          current.safety ? current.safety.title : cookingParts(current)[0],
         );
     }
   }, [screen, step, selected]);
@@ -434,9 +449,7 @@ function Kitchen() {
     const i = setInterval(tick, 250);
     return () => clearInterval(i);
   }, [deadline]);
-  useEffect(() => {
-    if (screen !== "detail" && screen !== "cook") void voiceInput.stop();
-  }, [screen]);
+  useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [preparationCard, instructionPart, safetyPart]);
   useEffect(() => {
     const s = AppState.addEventListener("change", (state) => {
       if (state !== "active") {
@@ -493,7 +506,7 @@ function Kitchen() {
   }
   async function handleVoiceInterruption(transcript: string, spokenText: string) {
     const command = parseRecipeInterruption(transcript, spokenText);
-    if (!command || !voiceModeRef.current || (screen !== "detail" && screen !== "cook")) return;
+    if (!command || !voiceModeRef.current) return;
     const operation = ++voiceCommandEpoch.current;
     await stopVoice();
     if (operation !== voiceCommandEpoch.current || !voiceModeRef.current) return;
@@ -509,6 +522,10 @@ function Kitchen() {
     await stopVoice();
     if (operation === voiceCommandEpoch.current) setVoiceReply(voiceModeRef.current ? "Reading paused. I’m listening." : "Reading paused.");
   }
+  function readAfterCardChange(text: string) {
+    const operation = voiceCommandEpoch.current;
+    requestAnimationFrame(() => { if (operation === voiceCommandEpoch.current) void narrate(text); });
+  }
   function voiceContext(readingPart = part): CommandContext {
     const spokenRecipe = { ...recipe, steps: recipe.steps.map((item, index) => index === step ? { ...item, instruction: parts[readingPart] || item.instruction } : item) };
     return { recipe: spokenRecipe, screen, step, helperChecked, safetyAccepted: safetyAccepted === current.id, remaining, timerRunning: deadline !== null };
@@ -518,19 +535,18 @@ function Kitchen() {
     setVoiceHeard("");
     setVoiceReply("");
     stopVoice();
+    setVoiceControl(true);
     voiceStarting.current = true;
     let started = false;
     try { started = await voiceInput.start(); }
     finally { voiceStarting.current = false; }
-    if (!started || operation !== voiceCommandEpoch.current) return;
-    const message = screen === "cook"
-      ? recipeStepSpeech(voiceContext())
-      : `Talk to your recipe is on. Say "ingredients" or "tools" to hear what you need. Say "start cooking" when ready.${recipe.origin === "gemini" && !helperChecked ? ' First, check this recipe with your trusted helper.' : ""}`;
+    if (operation !== voiceCommandEpoch.current) return;
+    if (!started) { setVoiceControl(false); return; }
     setVoiceReply("Voice commands are on.");
-    await narrate(message);
   }
   async function endRecipeVoice() {
     voiceCommandEpoch.current++;
+    setVoiceControl(false);
     stopVoice();
     await voiceInput.stop();
     setVoiceReply("Microphone off. You can still use the buttons.");
@@ -556,16 +572,35 @@ function Kitchen() {
     }
   }
   async function handleVoiceCommand(transcript: string, heardText = transcript) {
-    if (screen !== "detail" && screen !== "cook") return;
-    const operation = ++voiceCommandEpoch.current;
-    const stillCurrent = () => operation === voiceCommandEpoch.current;
     const recipeTerms = terms.filter(item => recipe.steps.some(s => s.terms.includes(item.id)));
     const command = parseRecipeCommand(transcript, recipeTerms);
+    if (command.kind === "unknown") return;
+    const stopping = ["stop", "break", "help"].includes(command.kind);
+    if (!stopping && (!!term || learnOverlay || lesson || showCredits || stepHelp || voiceSettingsOpen || (screen !== "detail" && screen !== "cook"))) return;
+    const operation = ++voiceCommandEpoch.current;
+    const stillCurrent = () => operation === voiceCommandEpoch.current;
+    if (screen === "detail" && !stopping) {
+      if (command.kind === "repeat") { await narrate(prepCards[prepIndex].text); return; }
+      if (command.kind === "next" && prepIndex < prepCards.length - 1) { setPreparationCard(prepIndex + 1); readAfterCardChange(prepCards[prepIndex + 1].text); return; }
+      if (command.kind === "previous") { const previous = Math.max(0, prepIndex - 1); setPreparationCard(previous); readAfterCardChange(prepCards[previous].text); return; }
+      if (command.kind === "ingredients" || command.kind === "tools") {
+        const next = prepCards.findIndex(card => card.kind === (command.kind === "ingredients" ? "ingredient" : "tool"));
+        if (next >= 0) { setPreparationCard(next); readAfterCardChange(prepCards[next].text); }
+        return;
+      }
+      if ((command.kind === "start" || command.kind === "reviewed") && prepCards[prepIndex].kind !== "review") { await narrate("Finish the preparation cards first."); return; }
+    }
+    if (screen === "cook" && current.safety && safetyAccepted !== current.id) {
+      if (command.kind === "repeat") { await narrate(safetyText); return; }
+      if (command.kind === "next" && safetyIndex < safetyCards.length - 1) { setSafetyPart(safetyIndex + 1); readAfterCardChange(safetyCards[safetyIndex + 1]); return; }
+      if (["helper-ready", "space-ready"].includes(command.kind) && safetyIndex < safetyCards.length - 1) { await narrate("Read each safety card first."); return; }
+    }
     // Moving through explanation cards must never skip the rest of a step.
     if (screen === "cook" && (!current.safety || safetyAccepted === current.id)) {
+      if (command.kind.startsWith("timer-") && part < parts.length - 1) { await narrate("Read the action card before starting its timer."); return; }
       if (command.kind === "next" && part < parts.length - 1) {
         setVoiceHeard(heardText); setInstructionPart(part + 1);
-        setVoiceReply("Next small part."); await narrate(parts[part + 1]); return;
+        setVoiceReply("Next small part."); readAfterCardChange(parts[part + 1]); return;
       }
       if (command.kind === "repeat") { setVoiceHeard(heardText); await narrate(partText); return; }
     }
@@ -578,6 +613,7 @@ function Kitchen() {
             : plan.message);
     if (plan.action === "none") { if (stillCurrent()) await narrate(plan.message); return; }
     if (plan.action === "stop" || plan.action === "break" || plan.action === "help") {
+      setVoiceControl(false);
       await voiceInput.stop();
       if (!stillCurrent()) return;
       // Keep the cooking screen and any running timer intact during a break.
@@ -600,7 +636,6 @@ function Kitchen() {
       if (step === recipe.steps.length - 1) {
         setHistory(h => [...h, recipe.id]);
         setResume(null);
-        await voiceInput.stop();
         if (!stillCurrent()) return;
         await narrate(plan.message);
         if (!stillCurrent()) return;
@@ -623,7 +658,6 @@ function Kitchen() {
   function navigate(t: Tab) {
     voiceCommandEpoch.current++;
     abandonSearch();
-    void voiceInput.stop();
     stopVoice();
     setQuery("");
     setCorrectedQuery(null);
@@ -637,12 +671,12 @@ function Kitchen() {
   function open(r: Recipe) {
     voiceCommandEpoch.current++;
     abandonSearch();
-    void voiceInput.stop();
     setVoiceHeard("");
     setVoiceReply("");
     stopVoice();
     setSelected(r.id);
     setStep(0);
+    setPreparationCard(0);
     setReady([]);
     setHelperChecked(false);
     setScreen("detail");
@@ -846,6 +880,7 @@ function Kitchen() {
       setCategory("All");
       setSelected(next.id);
       setStep(0);
+      setPreparationCard(0);
       setReady([]);
       setHelperChecked(false);
       setConnectionStatus("ready");
@@ -941,6 +976,7 @@ function Kitchen() {
             </Text>
           </Pressable>
         </View>
+        {voiceControl && <Pressable accessibilityRole="button" accessibilityLabel="Voice control is on. Open Settings" onPress={() => setVoiceSettingsOpen(true)} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 20, backgroundColor: C.sage }}><Text style={{ color: C.green, fontSize: 12 }}>● Voice control on · Settings</Text></Pressable>}
         {storageFailed && (
           <View accessibilityRole="alert" style={styles.storageWarning}>
             <Text style={[styles.small, large && styles.large]}>
@@ -1120,6 +1156,7 @@ function Kitchen() {
           )}
           {screen === "detail" && (
             <RecipeOverview key={recipe.id} recipe={recipe} ready={ready}
+              card={prepIndex} onCardChange={index => { setPreparationCard(index); if (voice || voiceInput.active) readAfterCardChange(prepCards[index].text); }}
               onToggle={id => setReady(items => items.includes(id) ? items.filter(item => item !== id) : [...items, id])}
               helperChecked={helperChecked} onHelper={() => setHelperChecked(!helperChecked)}
               onStart={() => { setStep(0); setScreen("cook"); }}
@@ -1164,19 +1201,17 @@ function Kitchen() {
               {current.safety && safetyAccepted !== current.id ? (
                 <View style={styles.gate}>
                   <View style={styles.safetyBadge}><Text style={styles.safetyBadgeText}>PAUSE · CHECK TOGETHER</Text></View>
-                  <VisualGuide kind={current.visual} recipeId={recipe.id} recipeTitle={recipe.title} title={current.title} instruction={current.instruction} size={Math.min(240, windowWidth - 128)} />
-                  <Text accessibilityRole="header" style={styles.title}>
-                    {current.safety.title}
-                  </Text>
+                  <VisualGuide caption={false} kind={current.visual} recipeId={recipe.id} recipeTitle={recipe.title} title={current.title} instruction={current.instruction} size={Math.min(240, windowWidth - 128)} />
                   <Text style={[styles.instruction, large && { fontSize: 30 }]}>
-                    {current.safety.message}
+                    {safetyText}
                   </Text>
                   <ReadButton
                     speaking={speaking}
                     onRead={narrate}
                     onStop={stopVoice}
-                    text={current.safety.message}
+                    text={safetyText}
                   />
+                  {safetyIndex < safetyCards.length - 1 ? <Button label="Next safety card →" large={large} onPress={() => { setSafetyPart(safetyIndex + 1); if (voice || voiceInput.active) readAfterCardChange(safetyCards[safetyIndex + 1]); }} /> : <>
                   <Pressable
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: safetyReady }}
@@ -1206,6 +1241,7 @@ function Kitchen() {
                         );
                     }}
                   />
+                  </>}
                   <Button
                     large={large}
                     label="I need help — pause here"
@@ -1222,11 +1258,9 @@ function Kitchen() {
                 <>
                   <View style={styles.stepPaper}>
                   <View style={styles.row}><Text style={styles.eyebrow}>ONE SMALL ACTION</Text><Text style={styles.stepStar}>✦</Text></View>
-                  <Text accessibilityRole="header" style={styles.stepTitle}>
-                    {current.title}
-                  </Text>
                   <View style={styles.guide}>
                     <VisualGuide
+                      caption={false}
                       kind={current.visual}
                       size={Math.min(440, windowWidth - 88)}
                       recipeId={recipe.id}
@@ -1237,14 +1271,14 @@ function Kitchen() {
                       onClose={() => setLesson(false)}
                     />
                   </View>
-                  {parts.length > 1 && <View style={styles.partsRow}>{parts.map((_, i) => <View key={i} style={[styles.partDot, i <= part && styles.partDone]} />)}<Text style={styles.small}>Part {part + 1} of {parts.length}</Text></View>}
-                  <Text accessibilityLiveRegion="polite" style={[styles.instruction, large && { fontSize: 31 }]}>{partText}</Text>
+                  <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.instruction, large && { fontSize: 31 }]}>{partText}</Text>
+                  {parts.length > 1 && <Text style={styles.small}>Card {part + 1} of {parts.length}</Text>}
                   {part > 0 && <Pressable accessibilityRole="button" style={styles.back} onPress={() => { stopVoice(); setInstructionPart(part - 1); }}><Text style={styles.readText}>← Read the previous part</Text></Pressable>}
                   <ReadButton
                     speaking={speaking}
                     onRead={narrate}
                     onStop={stopVoice}
-                    text={current.title + ". " + partText}
+                    text={partText}
                   />
                   <Pressable
                     accessibilityRole="button"
@@ -1254,8 +1288,7 @@ function Kitchen() {
                     <Text style={styles.readText}>{"Enlarge photo"}</Text>
                   </Pressable>
                   </View>
-                  {hasMeasurementGuide({ instruction: partText }) && <MeasurementGuide instruction={partText} large={large} compact />}
-                                    {!!current.timer && (
+                  {!!current.timer && part === parts.length - 1 && (
                     <View style={styles.timer}>
                       <Text style={styles.eyebrow}>TAKE THE TIME YOU NEED</Text>
                       <Text style={styles.time}>
@@ -1299,21 +1332,21 @@ function Kitchen() {
                         </Pressable>
                       </View>
                       <Text style={styles.caption}>
-                        Keep the app open. Voice mode reads the timer alert.
+                        Keep the app open.
                       </Text>
                     </View>
                   )}
                   <Button
                     large={large}
                     label={
-                      part < parts.length - 1 ? "Next small part →" : step === recipe.steps.length - 1
+                      part < parts.length - 1 ? "Next card →" : step === recipe.steps.length - 1
                         ? "I made it! ✓"
                         : "Done. Next step →"
                     }
                     disabled={part === parts.length - 1 && !!current.timer && remaining > 0}
                     onPress={() => {
                       stopVoice();
-                      if (part < parts.length - 1) { setInstructionPart(part + 1); if (voice) void narrate(parts[part + 1]); return; }
+                      if (part < parts.length - 1) { setInstructionPart(part + 1); if (voice || voiceInput.active) readAfterCardChange(parts[part + 1]); return; }
                       setDeadline(null);
                       if (step === recipe.steps.length - 1) {
                         setHistory((h) => [...h, recipe.id]);
@@ -1329,24 +1362,10 @@ function Kitchen() {
                     disabled={step === 0 || deadline !== null || (!!current.timer && remaining > 0 && remaining < current.timer)}
                     onPress={() => setStep((s) => s - 1)}
                   />
-                  <StepSkills skills={stepSkills} large={large} onSelect={setTerm} onLearn={() => { stopVoice(); setLearnOverlay(true); }} />
+                  <Button label="Help with this step" secondary large={large} onPress={() => { stopVoice(); setStepHelp(true); }} />
                 </>
               )}
             </>
-          )}
-          {(screen === "detail" || screen === "cook") && (
-            <RecipeVoiceControls
-              active={voiceInput.active}
-              status={voiceInput.status}
-              speaking={speaking}
-              error={voiceInput.error}
-              heard={voiceHeard}
-              response={voiceReply}
-              large={large}
-              onStart={() => void beginRecipeVoice()}
-              onStop={() => void endRecipeVoice()}
-              onPauseReading={() => void pauseRecipeReading()}
-            />
           )}
           {screen === "done" && (
             <View style={styles.done}>
@@ -1422,6 +1441,12 @@ function Kitchen() {
               </View>
               {[
                 {
+                  name: "Voice control",
+                  hint: "Listen while the app is open. Say ‘done’, ‘repeat’, or ‘stop listening’.",
+                  value: voiceControl,
+                  set: (value: boolean) => { if (value) void beginRecipeVoice(); else void endRecipeVoice(); },
+                },
+                {
                   name: "Read steps aloud",
                   hint: "Read each new step aloud. This does not turn on the microphone.",
                   value: voice,
@@ -1465,6 +1490,13 @@ function Kitchen() {
                   />
                 </View>
               ))}
+              {voiceControl && <View style={styles.note}>
+                <Text accessibilityLiveRegion="polite" style={styles.cardTitle}>{voiceInput.status === "listening" ? "Microphone listening" : voiceInput.status === "processing" ? "Understanding your words…" : "Voice control is on"}</Text>
+                <Text style={styles.small}>During reading, say “Hey Kitchen, next step”, “Hey Kitchen, repeat”, or “Hey Kitchen, pause”. Listening pauses when the app is in the background.</Text>
+                {!!voiceHeard && <Text style={styles.small}>Heard: {voiceHeard}</Text>}
+                {!!voiceReply && <Text style={styles.small}>{voiceReply}</Text>}
+              </View>}
+              {!!voiceInput.error && <Text accessibilityRole="alert" style={styles.body}>{voiceInput.error}</Text>}
               <ReadButton
                 speaking={speaking}
                 onRead={narrate}
@@ -1483,6 +1515,7 @@ function Kitchen() {
                   recipe requests go to Gemini through our online service.
                   Natural voice sends the words being read to ElevenLabs. Turn
                   it off to use only your phone’s voice.
+                  {" "}Voice control sends spoken audio to Gemini on phones; supported browsers use their speech service. Turning Voice control off stops microphone capture.
                 </Text>
               </View>
               <Button
@@ -1496,7 +1529,7 @@ function Kitchen() {
                 your support team to review recipes and techniques before
                 independent use.
               </Text>
-              <Text style={styles.caption}>Preview: visual cooking guide</Text>
+              <Text style={styles.caption}>Preview: one picture, one small card</Text>
             </>
           )}
         </ScrollView>
@@ -1538,6 +1571,22 @@ function Kitchen() {
             </View>
           </SafeAreaView>
         )}
+        <Modal visible={voiceSettingsOpen} animationType="slide" onRequestClose={() => setVoiceSettingsOpen(false)}>
+          <SafeAreaView style={styles.safe}><View style={styles.content}>
+            <Text accessibilityRole="header" style={styles.title}>Voice settings</Text>
+            <View style={styles.setting}><View style={{ flex: 1 }}><Text style={styles.cardTitle}>Voice control</Text><Text style={styles.small}>Listen while the app is open.</Text></View><Switch accessibilityLabel="Voice control" value={voiceControl} onValueChange={value => { if (value) void beginRecipeVoice(); else void endRecipeVoice(); }} /></View>
+            {!!voiceInput.error && <Text accessibilityRole="alert" style={styles.small}>{voiceInput.error}</Text>}
+            <Button label="Back to my recipe" secondary large={large} onPress={() => setVoiceSettingsOpen(false)} />
+          </View></SafeAreaView>
+        </Modal>
+        <Modal visible={stepHelp} animationType="slide" onRequestClose={() => setStepHelp(false)}>
+          <SafeAreaView style={styles.safe}><ScrollView contentContainerStyle={styles.content}>
+            <Button label="← Back to my step" secondary large={large} onPress={() => setStepHelp(false)} />
+            {hasMeasurementGuide({ instruction: current.instruction }) && <MeasurementGuide instruction={current.instruction} large={large} />}
+            <StepSkills skills={stepSkills} large={large} onSelect={value => { setStepHelp(false); setTerm(value); }} onLearn={() => { setStepHelp(false); setLearnOverlay(true); }} />
+            {!stepSkills.length && <Button label="Open Learn" large={large} onPress={() => { setStepHelp(false); setLearnOverlay(true); }} />}
+          </ScrollView></SafeAreaView>
+        </Modal>
         <Modal visible={learnOverlay} animationType="slide" onRequestClose={() => { stopVoice(); if (term) setTerm(null); else setLearnOverlay(false); }}>
           <SafeAreaView style={styles.safe}><ScrollView ref={learnScroll} contentContainerStyle={styles.content}>
             {term

@@ -8,6 +8,13 @@ export function instructionParts(text: string): string[] {
   const normalized = text.replace(/\s+/g, " ").trim();
   if (!normalized) return [];
   if (linkedContext.test(normalized)) return [normalized];
+  return readingParts(normalized);
+}
+
+/** For a read-only warning sequence: all cards must be read before the action opens. */
+export function readingParts(text: string): string[] {
+  const normalized = text.replace(/\s+/g, " ").trim();
+  if (!normalized) return [];
   const sentences = normalized.match(/.*?[.!?]["'”’)\]]*(?=\s+["“'‘(\[]*[\p{Lu}\d]|$)|.+$/gu)?.map(part => part.trim()).filter(Boolean) || [normalized];
   const parts: string[] = [];
   for (const sentence of sentences) {
@@ -16,4 +23,10 @@ export function instructionParts(text: string): string[] {
     else parts.push(sentence);
   }
   return parts;
+}
+
+export function cookingParts(step: { title: string; instruction: string }): string[] {
+  const parts = instructionParts(step.instruction);
+  return step.title.replace(/[.!?]+$/, "").toLowerCase() === step.instruction.trim().replace(/[.!?]+$/, "").toLowerCase()
+    ? parts : [step.title, ...parts];
 }

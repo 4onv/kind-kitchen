@@ -1,10 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   Alert,
   Image,
   Linking,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,55 +13,20 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { KitchenPhoto } from "./photoCatalog";
-import { cloudPhotoUrl, CLOUD_PHOTO_TIMEOUT_MS } from "./cloudPhoto";
 
-export function PhotoImage({
-  photo,
-  contain = false,
-  enlarged = false,
-}: {
+export function PhotoImage({ photo, contain = false }: {
   photo: KitchenPhoto;
   contain?: boolean;
   enlarged?: boolean;
 }) {
-  // A different photo gets a fresh delivery state, including after an earlier failure.
-  return <DeliveredPhoto key={`${photo.id}:${enlarged}`} photo={photo} contain={contain} enlarged={enlarged} />;
+  // Every reference is bundled. No remote request or blank loading period is needed.
+  return <BundledImage key={photo.id} photo={photo} contain={contain} />;
 }
 
-function DeliveredPhoto({ photo, contain, enlarged }: { photo: KitchenPhoto; contain: boolean; enlarged: boolean }) {
-  const remote = Platform.OS === "web" || enlarged ? cloudPhotoUrl(photo.id, enlarged ? 1280 : 640) : null;
-  const localPlaceholder = Platform.OS !== "web" && enlarged;
-  const [delivery, setDelivery] = useState<"loading" | "ready" | "local">(remote ? "loading" : "local");
-  const [localFailed, setLocalFailed] = useState(false);
-  useEffect(() => {
-    if (delivery !== "loading") return;
-    const timer = setTimeout(() => setDelivery(value => value === "loading" ? "local" : value), CLOUD_PHOTO_TIMEOUT_MS);
-    return () => clearTimeout(timer);
-  }, [delivery]);
-  const local = delivery === "local";
-  const missing = <View style={styles.missing}><Text style={styles.body}>Photo unavailable. You can still read or listen to the instruction.</Text></View>;
-  if (local && localFailed) return missing;
-  if (localPlaceholder && remote) {
-    return (
-      <View style={styles.image}>
-        {!localFailed && <Image source={photo.source} style={styles.image} resizeMode={contain ? "contain" : "cover"} fadeDuration={0} accessible={delivery !== "ready"} accessibilityRole="image" accessibilityLabel={photo.description} onError={() => setLocalFailed(true)} />}
-        {!local && <Image source={{ uri: remote }} style={[styles.image, styles.overlay, { opacity: delivery === "ready" ? 1 : 0 }]} resizeMode={contain ? "contain" : "cover"} fadeDuration={0} accessible={delivery === "ready"} accessibilityRole="image" accessibilityLabel={photo.description} onLoad={() => setDelivery(value => value === "loading" ? "ready" : value)} onError={() => setDelivery("local")} />}
-      </View>
-    );
-  }
-  return (
-    <Image
-      key={local ? "bundled" : "optimized"}
-      source={local ? photo.source : { uri: remote! }}
-      style={styles.image}
-      resizeMode={contain ? "contain" : "cover"}
-      fadeDuration={0}
-      accessibilityRole="image"
-      accessibilityLabel={photo.description}
-      onLoad={() => { if (!local) setDelivery(value => value === "loading" ? "ready" : value); }}
-      onError={() => { if (local) setLocalFailed(true); else setDelivery("local"); }}
-    />
-  );
+function BundledImage({ photo, contain }: { photo: KitchenPhoto; contain: boolean }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <View style={styles.missing}><Text style={styles.body}>Image unavailable. You can still read or listen to the instruction.</Text></View>;
+  return <Image source={photo.source} style={styles.image} resizeMode={contain ? "contain" : "cover"} fadeDuration={0} accessibilityRole="image" accessibilityLabel={photo.description} onError={() => setFailed(true)} />;
 }
 
 async function openLink(url: string) {
@@ -79,22 +43,22 @@ async function openLink(url: string) {
 export function PhotoAttribution({ photo }: { photo: KitchenPhoto }) {
   return (
     <View style={styles.credit}>
-      <Text style={styles.creditText}>Photo: {photo.author}</Text>
+      <Text style={styles.creditText}>{photo.kind === "illustration" ? "Illustration" : "Photo"}: {photo.author}</Text>
       <Text style={styles.creditText}>{photo.changes}</Text>
-      <Pressable
+      {photo.sourceUrl && <Pressable
         accessibilityRole="link"
-        onPress={() => void openLink(photo.sourceUrl)}
+        onPress={() => void openLink(photo.sourceUrl!)}
         style={styles.link}
       >
         <Text style={styles.linkText}>Open original photo source ↗</Text>
-      </Pressable>
-      <Pressable
+      </Pressable>}
+      {photo.licenseUrl && photo.license && <Pressable
         accessibilityRole="link"
-        onPress={() => void openLink(photo.licenseUrl)}
+        onPress={() => void openLink(photo.licenseUrl!)}
         style={styles.link}
       >
         <Text style={styles.linkText}>{photo.license} ↗</Text>
-      </Pressable>
+      </Pressable>}
     </View>
   );
 }

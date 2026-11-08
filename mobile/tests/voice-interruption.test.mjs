@@ -101,6 +101,55 @@ test("cloud interruption attempts are bounded and a new reading receives a fresh
   await endAgain();
 });
 
+test("global voice control continues past six narrated clips and ignores silence without uploading", async () => {
+  let captures = 0, uploads = 0;
+  const states = [];
+  const s = setup({
+    capture: async () => { captures++; return captures % 2 ? null : clip; },
+    transcribe: async () => ++uploads < 8 ? "ordinary narration" : "Hey Kitchen, pause",
+    onState: state => states.push(state),
+  });
+  const end = await s.controller.begin("A longer recipe reading.");
+  await turn();
+  assert.equal(uploads, 8); assert.equal(captures, 16);
+  assert.deepEqual(s.errors, []);
+  assert.equal(s.heard.length, 1);
+  assert.equal(states.at(-1), "off");
+  await end();
+});
+
+test("foreground interruption sessions can resume while stopped results remain invalid", async () => {
+  const pending = deferred(); let foreground = true, captures = 0;
+  const s = setup({
+    canListen: () => foreground,
+    capture: async () => ++captures === 1 ? clip : { transcript: "Hey Kitchen, repeat" },
+    transcribe: async () => pending.promise,
+  });
+  const endOld = await s.controller.begin("First reading."); await turn();
+  foreground = false; await s.controller.stop();
+  pending.resolve("Hey Kitchen, next step"); await turn();
+  assert.deepEqual(s.heard, []);
+  foreground = true;
+  const endNew = await s.controller.begin("First reading."); await turn();
+  assert.deepEqual(s.heard, [{ text: "Hey Kitchen, repeat", spoken: "First reading." }]);
+  await endOld(); await endNew();
+});
+
+test("a late callback error cannot disable a newer listening session", async () => {
+  let captures = 0, rejectOld;
+  const s = setup({
+    capture: signal => ++captures === 1
+      ? Promise.resolve({ transcript: "Hey Kitchen, pause" })
+      : new Promise(resolve => signal.addEventListener("abort", () => resolve(null), { once: true })),
+    onInterruption: () => new Promise((_resolve, reject) => { rejectOld = reject; }),
+  });
+  const endOld = await s.controller.begin("First reading."); await turn();
+  const endNew = await s.controller.begin("Another reading.");
+  rejectOld(new Error("Old command failed after it was replaced.")); await turn();
+  assert.deepEqual(s.errors, []);
+  await endOld(); await endNew();
+});
+
 test("overlapping narration audio holds cannot disable each other's recording session", () => {
   assert.equal(narrationAllowsRecording(), false);
   const endFirst = allowNarrationRecording(), endSecond = allowNarrationRecording();

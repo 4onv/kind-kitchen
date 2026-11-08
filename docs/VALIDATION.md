@@ -1,5 +1,14 @@
 # Prototype validation — 7 November 2026
 
+## Single-picture cards and Settings voice control
+
+- All 203 automated tests pass. TypeScript passes. New generation targets one action in usually 12 words or fewer and permits up to 100 steps; necessary measurements and safety conditions are never truncated. Clearly combined new actions use the existing bounded correction attempt. Old shared guides remain compatible.
+- Missing ingredient pictures were unmapped references, not stalled downloads. Four explicitly requested AI illustrations now identify cooked potatoes, mayonnaise, yellow mustard and dried parsley. All 38 photos and four illustrations load directly from bundled assets on web/native; the Cloudinary adapter is retained but inactive. Exact prompts and provenance are in `mobile/assets/illustrations/provenance.json`. Generated images are identified as illustrations, never quantity guides or photos.
+- Recipe preparation starts with a name/picture card, then separate allergy, ingredient, qualification, amount, tool and review cards. Cooking separates the action title from its instruction cards; safety cards must finish before confirmation is offered. Measurements and skill images live in a separate help view. No recipe page contains a microphone on/off panel.
+- Mocked browser checks at 320px/390px verified bundled ingredient images, preparation/review sequencing, one-picture cooking cards, safety acknowledgement, timer blocking and help/back preserving the step/timer. Screenshots were visually inspected. No Cloudinary, provider or microphone requests were made.
+- Settings voice control remembers the opt-in, keeps listening across screens, ignores unknown/negated speech, pauses capture in background and resumes foreground. OFF cancels capture and stays off. Mocked browser checks covered persisted ON, permission denial, rapid OFF/ON with delayed permission results, one-recognizer ownership, narration interruption beyond six cycles, and stale commands after navigation. The voice-settings overlay preserved a running timer and current action when switching OFF.
+- Native Expo Go still uses short audio captures followed by Gemini transcription, with brief processing gaps. Physical iPhone/Android speaker echo and duplex timing remain unverified; this is not a promise of gapless or background listening. Tests made no paid Gemini/ElevenLabs calls.
+
 ## Peer changes and shared recipe reuse
 
 - Reviewed and integrated peer commit `5cdb610f` via merge `13e6190`: recipe webpage imports, recipe overview and voice labels, plus a credited chickpea photograph. Fixed the missing cloud import route, source request identity mismatch, false source attribution when retrieval failed, and retrying an outdated link after a meal search.

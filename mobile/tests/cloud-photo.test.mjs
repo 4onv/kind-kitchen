@@ -13,7 +13,7 @@ vm.runInNewContext(ts.transpileModule(readFileSync(catalogUrl, 'utf8'), {
 }).outputText, { exports: catalog, require: value => value });
 
 test('Cloudinary mappings name the exact bundled photo present in the public asset export', () => {
-  const photos = Object.values(catalog.photos);
+  const photos = Object.values(catalog.photos).filter(image => image.kind !== 'illustration');
   assert.equal(photos.length, 38);
   assert.equal(readdirSync(new URL('../assets/photos/', import.meta.url)).filter(name => name.endsWith('.jpg')).length, photos.length);
   for (const [photoId, filename] of Object.entries(cloudPhotoAssets)) {

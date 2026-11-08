@@ -10,12 +10,13 @@ type Ports = {
   onTranscript: (text: string) => void | Promise<void>;
   onState: (state: VoiceInputState) => void;
   onError?: (message: string) => void;
+  getScope?: () => unknown;
   pause?: (ms: number) => Promise<void>;
 };
 
 /** One utterance at a time. Capture always finishes before narration can begin. */
 export function createVoiceInputController(ports: Ports) {
-  let active = false, paused = false, holds = 0, epoch = 0;
+  let active = false, paused = false, foreground = true, holds = 0, epoch = 0;
   let current: AbortController | undefined;
   let capturing: Promise<VoiceCapture> | undefined;
   let lastState: VoiceInputState | undefined;
@@ -24,25 +25,26 @@ export function createVoiceInputController(ports: Ports) {
     if (lastState?.active === active && lastState.status === status && lastState.error === error) return;
     lastState = { active, status, error }; ports.onState(lastState);
   };
-  const valid = (id: number, signal: AbortSignal) => active && epoch === id && !signal.aborted;
+  const valid = (id: number, signal: AbortSignal, scope: unknown) => active && foreground && epoch === id && !signal.aborted && scope === ports.getScope?.();
 
   async function run(id: number) {
     while (active && id === epoch) {
-      if (paused || holds > 0) { report("paused"); await sleep(150); continue; }
+      if (paused || !foreground || holds > 0) { report("paused"); await sleep(150); continue; }
       const request = new AbortController(); current = request;
+      const scope = ports.getScope?.();
       try {
         report("listening");
         const work = ports.capture(request.signal); capturing = work;
         let value: VoiceCapture;
         try { value = await work; } finally { if (capturing === work) capturing = undefined; }
-        if (!valid(id, request.signal)) continue;
+        if (!valid(id, request.signal, scope)) continue;
         if (value) {
           report("processing");
           const text = ("transcript" in value ? value.transcript : await ports.transcribe(value, request.signal)).trim();
-          if (valid(id, request.signal) && text) await ports.onTranscript(text.slice(0, 500));
+          if (valid(id, request.signal, scope) && text) await ports.onTranscript(text.slice(0, 500));
         }
       } catch (error) {
-        if (!valid(id, request.signal)) continue;
+        if (!valid(id, request.signal, scope)) continue;
         active = false;
         const message = error instanceof Error ? error.message : "The microphone could not connect. Please try again.";
         report("error", message); ports.onError?.(message); break;
@@ -53,7 +55,7 @@ export function createVoiceInputController(ports: Ports) {
 
   return {
     async start() {
-      if (active) return false;
+      if (active || !foreground) return false;
       active = true; const id = ++epoch; report("processing");
       try {
         await capturing?.catch(() => {});
@@ -81,6 +83,19 @@ export function createVoiceInputController(ports: Ports) {
     },
     resume() { holds = Math.max(0, holds - 1); },
     setPaused(value: boolean) { paused = value; if (value) current?.abort(); },
+    async setForeground(value: boolean) {
+      foreground = value;
+      if (!value) {
+        current?.abort();
+        await capturing?.catch(() => {});
+        if (active) report("paused");
+      }
+    },
+    async invalidate() {
+      // A screen/step change ends this utterance without changing the opt-in.
+      current?.abort();
+      await capturing?.catch(() => {});
+    },
   };
 }
 

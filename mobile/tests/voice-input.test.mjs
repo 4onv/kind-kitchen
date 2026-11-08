@@ -108,3 +108,82 @@ test("rapid restart waits for the previous microphone to close and duplicate sta
   assert.equal(captures, 2); assert.equal(s.states.at(-1).status, "listening");
   await s.controller.stop();
 });
+
+test("foreground opt-in resumes repeated capture without another permission request", async () => {
+  let captures = 0, permissions = 0, latestSignal;
+  const s = setup({
+    permission: async () => { permissions++; },
+    capture: signal => {
+      captures++; latestSignal = signal;
+      return new Promise(resolve => signal.addEventListener("abort", () => resolve(null), { once: true }));
+    },
+  });
+  await s.controller.start(); await turn();
+  await s.controller.setForeground(false);
+  assert.equal(latestSignal.aborted, true);
+  assert.deepEqual(s.states.at(-1), { active: true, status: "paused", error: null });
+  await new Promise(resolve => setTimeout(resolve, 5)); assert.equal(captures, 1);
+  await s.controller.setForeground(true);
+  await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal(captures, 2); assert.equal(permissions, 1);
+  await s.controller.stop();
+  await s.controller.setForeground(false); await s.controller.setForeground(true);
+  await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal(captures, 2, "OFF must not restart on foreground");
+});
+
+test("backgrounding invalidates pending speech before foreground resumes", async () => {
+  const pending = deferred(); let captures = 0, signal;
+  const s = setup({
+    capture: async () => ++captures === 1 ? clip : null,
+    transcribe: (_clip, input) => { signal = input; return pending.promise; },
+  });
+  await s.controller.start(); await turn();
+  await s.controller.setForeground(false);
+  assert.equal(signal.aborted, true);
+  pending.resolve("next step"); await turn();
+  assert.deepEqual(s.transcripts, []);
+  await s.controller.setForeground(true);
+  await new Promise(resolve => setTimeout(resolve, 5));
+  assert.ok(captures > 1); await s.controller.stop();
+});
+
+test("scope changes reject old speech even before the navigation effect aborts it", async () => {
+  const pending = deferred(); let scope = "cook:one:0", captures = 0;
+  const s = setup({
+    getScope: () => scope,
+    capture: async () => ++captures === 1 ? clip : null,
+    transcribe: async () => pending.promise,
+  });
+  await s.controller.start(); await turn();
+  scope = "cook:two:0";
+  pending.resolve("next step"); await turn();
+  assert.deepEqual(s.transcripts, []);
+  await s.controller.invalidate();
+  await new Promise(resolve => setTimeout(resolve, 5));
+  assert.ok(captures > 1); assert.equal(s.states.at(-1).active, true);
+  await s.controller.stop();
+});
+
+test("a foreground event cannot bypass a narration hold or open the microphone in background", async () => {
+  let captures = 0, permissions = 0;
+  const s = setup({ permission: async () => { permissions++; }, capture: async () => { captures++; return null; } });
+  await s.controller.setForeground(false);
+  assert.equal(await s.controller.start(), false); assert.equal(permissions, 0);
+  await s.controller.setForeground(true); await s.controller.suspend();
+  await s.controller.start(); await s.controller.setForeground(false); await s.controller.setForeground(true);
+  await new Promise(resolve => setTimeout(resolve, 5)); assert.equal(captures, 0);
+  s.controller.resume(); await new Promise(resolve => setTimeout(resolve, 5));
+  assert.ok(captures > 0); await s.controller.stop();
+});
+
+test("permission finishing in background cannot begin capture but preserves the enabled session", async () => {
+  const permission = deferred(); let captures = 0;
+  const s = setup({ permission: () => permission.promise, capture: async () => { captures++; return null; } });
+  const starting = s.controller.start(); await turn();
+  await s.controller.setForeground(false); permission.resolve(); await starting;
+  await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal(captures, 0); assert.equal(s.states.at(-1).active, true);
+  await s.controller.setForeground(true); await new Promise(resolve => setTimeout(resolve, 5));
+  assert.ok(captures > 0); await s.controller.stop();
+});

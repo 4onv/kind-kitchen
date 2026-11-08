@@ -17,15 +17,59 @@ test("all photo choices are bundled JPEGs with source and license attribution", 
     assert.equal(bytes[0], 0xff, photo.id);
     assert.equal(bytes[1], 0xd8, photo.id);
     assert(photo.author && photo.caption && photo.description && photo.changes, photo.id);
-    assert.match(photo.sourceUrl, /^https:\/\//);
-    assert.match(photo.licenseUrl, /^https:\/\//);
+    if (photo.kind === "illustration") {
+      assert.match(photo.description, /AI-generated/);
+      assert.match(photo.source, /\/illustrations\//);
+      assert.equal(photo.sourceUrl, undefined, "Generated assets must not claim a photographer's source");
+      assert.equal(photo.licenseUrl, undefined, "No invented third-party licence");
+    } else {
+      assert.match(photo.sourceUrl, /^https:\/\//);
+      assert.match(photo.licenseUrl, /^https:\/\//);
+    }
   }
+});
+
+test("prepared potato salad ingredients have distinct bundled illustrations", () => {
+  for (const [name, id] of [
+    ["Canned fully cooked ready-to-eat potatoes (drained)", "cookedPotatoes"],
+    ["Canned, fully cooked, ready-to-eat potatoes (drained)", "cookedPotatoes"],
+    ["Cooked peeled potato pieces", "cookedPotatoes"],
+    ["Prepared mayonnaise", "mayonnaise"],
+    ["Store-bought mayonnaise", "mayonnaise"],
+    ["Yellow mustard", "yellowMustard"],
+    ["Prepared yellow mustard", "yellowMustard"],
+    ["Dried parsley", "driedParsley"],
+    ["Dried parsley flakes", "driedParsley"],
+  ]) {
+    const image = getIngredientPhoto(name);
+    assert.equal(image?.id, id, name);
+    assert.equal(image.kind, "illustration");
+  }
+  for (const name of ["Raw potatoes", "Potatoes", "Uncooked potatoes", "Canned sweet potatoes", "Potato chips", "Eggs", "Vegan mayonnaise", "Chipotle mayonnaise", "Mustard greens", "Mustard powder", "Mustard seeds", "Dijon mustard", "Honey mustard", "Fresh parsley", "Fresh parsley leaves", "Dried basil", "Dried parsley and oregano"]) assert.equal(getIngredientPhoto(name), null, name);
+  assert.equal(getGuidePhoto("gather", "generated", { title: "Get prepared mayonnaise" }).id, "mayonnaise");
+  assert.equal(getGuidePhoto("gather", "generated", { title: "Add yellow mustard" }).id, "yellowMustard");
+  assert.equal(getGuidePhoto("measure", "generated", { title: "Measure yellow mustard", instruction: "Use 1 teaspoon (5 mL)." }).id, "measuringPair", "Quantity instructions still identify the correct measuring tool");
 });
 
 test("cup measurements do not show tablespoons and measured transfers can show their pan", () => {
   assert.equal(getGuidePhoto("measure", "generated", { title: "Measure sauce", instruction: "Measure 1/2 metric cup (125 mL) of sauce." }).id, "cup");
   assert.equal(getGuidePhoto("measure", "generated", { title: "Measure oil", instruction: "Measure 1 tablespoon (15 mL) of oil." }).id, "measuringPair");
   assert.equal(getGuidePhoto("measure", "generated", { title: "Add sauce", instruction: "Your helper pours the measured sauce into the hot skillet." }).id, "pan");
+});
+
+test("ingredient-focused mixing uses the correct food reference without changing preparation state", () => {
+  assert.equal(getGuidePhoto("mix", "generated", { title: "Stir the mayonnaise", instruction: "Stir the mayonnaise gently for 90 seconds." }).id, "mayonnaise");
+  assert.equal(getGuidePhoto("mix", "generated", { title: "Mix yellow mustard", instruction: "Mix the yellow mustard with an eating spoon." }).id, "yellowMustard");
+  assert.equal(getGuidePhoto("gather", "generated", { title: "Add parsley", instruction: "Add the dried parsley to the bowl." }).id, "driedParsley");
+  assert.equal(getGuidePhoto("mix", "generated", { title: "Mix potatoes", instruction: "Gently mix the fully cooked potatoes in the bowl." }).id, "cookedPotatoes");
+  assert.notEqual(getGuidePhoto("mix", "generated", { title: "Mix potatoes", instruction: "Mix raw potatoes with the cooked potatoes." }).id, "cookedPotatoes");
+  assert.notEqual(getGuidePhoto("mix", "generated", { title: "Mix mustard greens", instruction: "Mix the mustard greens in a bowl." }).id, "yellowMustard");
+  assert.notEqual(getGuidePhoto("mix", "generated", { title: "Mix yellow mustard", instruction: "Use honey mustard instead of yellow mustard." }).id, "yellowMustard");
+  assert.notEqual(getGuidePhoto("gather", "generated", { title: "Add parsley", instruction: "Add fresh parsley." }).id, "driedParsley");
+  assert.notEqual(getGuidePhoto("mix", "generated", { title: "Stir mayonnaise", instruction: "Stir the vegan mayonnaise." }).id, "mayonnaise");
+  assert.equal(getGuidePhoto("cut", "generated", { title: "Cut cooked potatoes", instruction: "Your helper uses a knife." }).id, "cut");
+  assert.equal(getGuidePhoto("heat", "generated", { title: "Heat cooked potatoes", instruction: "Your helper uses the frying pan." }).id, "pan");
+  assert.equal(getGuidePhoto("mix", "generated", { title: "Mix cooked potatoes", instruction: "Your helper checks the food thermometer." }).id, "thermometer");
 });
 
 test("specific heat steps identify the colander, thermometer, and stirring action", () => {
