@@ -1,10 +1,11 @@
 import { RecipeImageError, MAX_RECIPE_IMAGE_BYTES } from './recipe-image.mjs';
 
 const API = 'https://commons.wikimedia.org/w/api.php';
-const HEADER = { 'User-Agent': 'KindKitchen/1.0 (accessible cooking; Wikimedia Commons photo lookup)' };
+const HEADER = { 'User-Agent': 'KindKitchen/1.0 (https://kind-kitchen-communihacks.xuechuifengxiaoxiami.chatgpt.site; accessible cooking photo lookup)', 'Api-User-Agent': 'KindKitchen/1.0 (https://kind-kitchen-communihacks.xuechuifengxiaoxiami.chatgpt.site)' };
 const IMAGE_HOSTS = new Set(['upload.wikimedia.org', 'thumb.wikimedia.org']);
 const unavailable = () => new RecipeImageError(404, 'RECIPE_PHOTO_UNAVAILABLE', 'A matching dish photograph was not found. You can keep using the recipe.');
 const timeout = () => new RecipeImageError(503, 'RECIPE_IMAGE_TIMEOUT', 'The photo search took too long. You can keep using the recipe.');
+const upstream = () => new RecipeImageError(503, 'RECIPE_PHOTO_UPSTREAM', 'The photograph service is temporarily unavailable. Please try again shortly.', 60);
 const normalize = value => String(value || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const generic = new Set(['easy', 'simple', 'beginner', 'beginners', 'friendly', 'helper', 'supported', 'homemade', 'recipe']);
 
@@ -127,42 +128,63 @@ function detectMime(bytes) {
 }
 
 /** Free, bounded Commons lookup. Call only after validating the complete recipe. */
-export async function findRecipePhoto(recipe, { fetchImpl = fetch, signal, timeoutMs = 8000 } = {}) {
+export async function findRecipePhoto(recipe, { fetchImpl = fetch, signal, timeoutMs = 8000, onDiagnostic = value => console.warn('[recipe-photo]', JSON.stringify(value)) } = {}) {
   const titles = recipePhotoSearchTitles(recipe);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(new DOMException('Photo lookup timed out', 'TimeoutError')), Math.min(8000, Math.max(1, timeoutMs)));
   const cancel = () => controller.abort(signal.reason);
   if (signal?.aborted) cancel(); else signal?.addEventListener('abort', cancel, { once: true });
   const active = controller.signal;
+  const counts = { searches:0, pages:0, matches:0, licensed:0, downloads:0 };
+  let stage = 'search', warnings = 0, externalFailure = false;
+  // Only fixed codes, stages, counts and HTTP status are logged. Never include
+  // a recipe, search query, source URL, provider body or caught error message.
+  const warn = (code, status) => {
+    if (++warnings > 4) return;
+    try { onDiagnostic({ stage, code, ...(Number.isInteger(status) && status >= 100 && status <= 599 ? { status } : {}), ...counts }); } catch { /* Diagnostics cannot break lookup. */ }
+  };
   try {
     let attempts = 0;
     for (const title of titles) {
+      stage = 'search'; counts.searches++;
       const query = new URLSearchParams({ action:'query', format:'json', formatversion:'2', generator:'search', gsrsearch:`intitle:"${title}" filetype:bitmap`, gsrnamespace:'6', gsrlimit:'12', prop:'imageinfo', iiprop:'url|mime|size|extmetadata', iiurlwidth:'640', iiextmetadatalanguage:'en', iiextmetadatafilter:'Artist|LicenseShortName|LicenseUrl|ImageDescription|Categories|Restrictions' });
       const response = await bounded(() => fetchImpl(`${API}?${query}`, { headers: HEADER, signal: active, redirect:'error' }), active);
-      if (!response.ok) throw unavailable();
-      const data = JSON.parse(new TextDecoder().decode(await readBytes(response, active, 512 * 1024)));
-      const candidates = (Array.isArray(data.query?.pages) ? data.query.pages : []).slice(0,12)
+      if (!response.ok) { warn('HTTP_ERROR', response.status); void response.body?.cancel().catch(() => {}); throw upstream(); }
+      stage = 'search_body';
+      let data;
+      try { data = JSON.parse(new TextDecoder().decode(await readBytes(response, active, 512 * 1024))); }
+      catch (error) { if (active.aborted) throw abortError(active); warn('INVALID_RESPONSE',response.status); throw upstream(); }
+      if (!data || typeof data !== 'object' || data.error || (!data.query && !data.batchcomplete)) { warn('API_ERROR',response.status); throw upstream(); }
+      const pages = (Array.isArray(data.query?.pages) ? data.query.pages : []).slice(0,12);
+      counts.pages += pages.length;
+      const candidates = pages
         .map(page => ({ page, score: recipePhotoCandidateScore(page, recipe, title) })).filter(item => item.score >= 0).sort((a,b) => b.score-a.score);
+      counts.matches += candidates.length;
       for (const { page } of candidates) {
       const info = page.imageinfo[0], attribution = credits(page, info);
       const url = imageUrl(info.thumburl) || (info.size <= MAX_RECIPE_IMAGE_BYTES ? imageUrl(info.url) : null);
       if (!url || !attribution) continue;
+      counts.licensed++;
       if (++attempts > 2) break;
+      stage = 'image'; counts.downloads++;
       try {
         const image = await bounded(() => fetchImpl(url, { headers:HEADER, signal:active, redirect:'error' }), active);
-        if (!image.ok) { void image.body?.cancel().catch(() => {}); continue; }
+        if (!image.ok) { warn('HTTP_ERROR',image.status); externalFailure=true; void image.body?.cancel().catch(() => {}); continue; }
         const mimeType = image.headers.get('content-type')?.split(';')[0].trim();
-        if (!['image/jpeg','image/png','image/webp'].includes(mimeType)) { void image.body?.cancel().catch(() => {}); continue; }
+        if (!['image/jpeg','image/png','image/webp'].includes(mimeType)) { warn('INVALID_MIME',image.status); externalFailure=true; void image.body?.cancel().catch(() => {}); continue; }
+        stage = 'image_body';
         const bytes = await readBytes(image, active, MAX_RECIPE_IMAGE_BYTES);
-        if (detectMime(bytes) !== mimeType) continue;
+        if (detectMime(bytes) !== mimeType) { warn('INVALID_RASTER',image.status); externalFailure=true; continue; }
         return { bytes, mimeType, generated:false, provider:'commons', ...attribution };
-      } catch (error) { if (active.aborted) throw abortError(active); }
+      } catch (error) { if (active.aborted) throw abortError(active); warn('FETCH_OR_BODY_ERROR'); externalFailure=true; }
       }
     }
+    stage = 'lookup'; warn(externalFailure ? 'UPSTREAM_UNAVAILABLE' : 'NO_MATCH');
+    if (externalFailure) throw upstream();
     throw unavailable();
   } catch (error) {
-    if (active.aborted) throw abortError(active);
+    if (active.aborted) { warn(active.reason?.name === 'TimeoutError' ? 'TIMEOUT' : 'CANCELLED'); throw abortError(active); }
     if (error instanceof RecipeImageError) throw error;
-    throw unavailable();
+    warn('FETCH_OR_BODY_ERROR'); throw upstream();
   } finally { clearTimeout(timer); signal?.removeEventListener('abort', cancel); }
 }

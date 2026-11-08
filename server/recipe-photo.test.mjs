@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findRecipePhoto, plainPhotoCredit, recipePhotoSearchTitle, recipePhotoSearchTitles, recipePhotoCandidateScore } from './recipe-photo.mjs';
+import { findRecipePhoto as lookup, plainPhotoCredit, recipePhotoSearchTitle, recipePhotoSearchTitles, recipePhotoCandidateScore } from './recipe-photo.mjs';
 import { getReusableRecipe } from './recipe-library.mjs';
+const findRecipePhoto = (recipe, options) => lookup(recipe, { onDiagnostic:()=>{}, ...options });
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=', 'base64');
 const recipe = { title:'Easy cheese pizza', ingredients:[{name:'Cheese'},{name:'Tomato'}] };
@@ -66,7 +67,7 @@ test('untrusted download hosts, credentials, ports, SVG and redirects are never 
 });
 test('HTML or oversized image bytes cannot be stored as a photo', async () => {
   for(const response of [new Response('<html>bad</html>',{headers:{'content-type':'image/png'}}),new Response(png,{headers:{'content-type':'image/png','content-length':String(2*1024*1024+1)}})]) {
-    await assert.rejects(findRecipePhoto(recipe,{fetchImpl:async url=>url.includes('/w/api.php?')?Response.json({query:{pages:[page()]}}):response}),{code:'RECIPE_PHOTO_UNAVAILABLE'});
+    await assert.rejects(findRecipePhoto(recipe,{fetchImpl:async url=>url.includes('/w/api.php?')?Response.json({query:{pages:[page()]}}):response}),{code:'RECIPE_PHOTO_UPSTREAM',status:503,retryAfter:60});
   }
 });
 test('total timeout and caller cancellation also stop providers ignoring AbortSignal', async () => {
@@ -78,4 +79,27 @@ test('total timeout and caller cancellation also stop providers ignoring AbortSi
 test('credits remove scripts, tags, entities and controls before display', () => {
   assert.equal(plainPhotoCredit('<script>bad()</script><b>Sam</b> &amp; &#x4a;oe\n'),'Sam & Joe');
   assert.equal(plainPhotoCredit('x'.repeat(500)).length,300);
+});
+
+test('upstream blocks and invalid API bodies are temporary failures with private bounded diagnostics',async()=>{
+  for(const response of [new Response('private provider body',{status:403}),new Response('private provider body',{status:429}),new Response('private provider body',{status:500}),new Response('<html>blocked</html>'),Response.json({error:{code:'sensitive-error-provider-message'}})]) {
+    const logs=[];
+    await assert.rejects(findRecipePhoto(recipe,{onDiagnostic:log=>logs.push(log),fetchImpl:async(url,options)=>{
+      assert.match(options.headers['User-Agent'],/https:\/\/kind-kitchen-communihacks\./);
+      assert.match(options.headers['Api-User-Agent'],/KindKitchen/);
+      return response;
+    }}),{code:'RECIPE_PHOTO_UPSTREAM',status:503,retryAfter:60});
+    assert.ok(logs.length>=1&&logs.length<=4);
+    assert.ok(logs.every(log=>['search','search_body'].includes(log.stage)));
+    const text=JSON.stringify(logs);assert.doesNotMatch(text,/cheese|pizza|https:|private|sensitive|<html>/i);
+    assert.ok(logs.every(log=>Object.keys(log).every(key=>['stage','code','status','searches','pages','matches','licensed','downloads'].includes(key))));
+  }
+});
+
+test('raster-host failures remain temporary while a successful empty search is a real no-match',async()=>{
+  const logs=[];
+  await assert.rejects(findRecipePhoto(recipe,{onDiagnostic:log=>logs.push(log),fetchImpl:async url=>url.includes('/w/api.php?')?Response.json({query:{pages:[page()]}}):new Response('blocked',{status:403})}),{status:503,code:'RECIPE_PHOTO_UPSTREAM'});
+  assert.deepEqual(logs[0],{stage:'image',code:'HTTP_ERROR',status:403,searches:1,pages:1,matches:1,licensed:1,downloads:1});
+  await assert.rejects(findRecipePhoto(recipe,{fetchImpl:async()=>Response.json({batchcomplete:true})}),{status:404,code:'RECIPE_PHOTO_UNAVAILABLE'});
+  const success=[];await findRecipePhoto(recipe,{onDiagnostic:log=>success.push(log),fetchImpl:mock([page()])});assert.deepEqual(success,[]);
 });

@@ -20,6 +20,7 @@ const failures = {
   RECIPE_IMAGE_STORAGE_UNAVAILABLE: [503, 'Saved dish images are temporarily unavailable. Please try again shortly.'],
   RECIPE_IMAGE_UNAVAILABLE: [503, 'The image service could not create the dish image right now. You can keep using the recipe.'],
   RECIPE_PHOTO_UNAVAILABLE: [404, 'A matching dish photograph was not found. You can keep using the recipe.'],
+  RECIPE_PHOTO_UPSTREAM: [503, 'The photograph service is temporarily unavailable. Please try again shortly.'],
   RECIPE_PHOTO_TIMEOUT: [503, 'The photograph search took too long. You can keep using the recipe.'],
   RECIPE_PHOTO_CANCELLED: [503, 'The photograph search was interrupted. Please try again shortly.'],
 };

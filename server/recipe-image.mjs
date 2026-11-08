@@ -5,7 +5,7 @@ export const DEFAULT_RECIPE_IMAGE_MODEL = 'gemini-3.1-flash-lite-image';
 export const MAX_RECIPE_IMAGE_BYTES = 2 * 1024 * 1024;
 const MAX_RESPONSE_BYTES = 3 * 1024 * 1024;
 const TIMEOUT_MS = 30_000;
-const PROMPT_VERSION = 'dish-image-v1';
+const PROMPT_VERSION = 'dish-image-v2';
 
 export class RecipeImageError extends Error {
   constructor(status, code, message, retryAfter) {
