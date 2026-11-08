@@ -40,7 +40,7 @@ test('strict matches reject another pizza, wrong ingredients, people, generated 
 test('approved Commons photo retains exact bytes and plain attribution without any API credential', async () => {
   let calls=0;
   const result=await findRecipePhoto(recipe,{fetchImpl:async(url,options)=>{
-    calls++; assert.equal(options.redirect,'error'); assert.ok(options.signal instanceof AbortSignal);
+    calls++; assert.equal(options.redirect,'manual'); assert.ok(options.signal instanceof AbortSignal);
     assert.equal(options.headers.Authorization,undefined);
     if(calls===1) assert.match(new URL(url).searchParams.get('gsrsearch'),/intitle:"cheese pizza"/);
     return mock([page()])(url);

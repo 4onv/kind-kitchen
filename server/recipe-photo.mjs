@@ -148,7 +148,7 @@ export async function findRecipePhoto(recipe, { fetchImpl = fetch, signal, timeo
     for (const title of titles) {
       stage = 'search'; counts.searches++;
       const query = new URLSearchParams({ action:'query', format:'json', formatversion:'2', generator:'search', gsrsearch:`intitle:"${title}" filetype:bitmap`, gsrnamespace:'6', gsrlimit:'12', prop:'imageinfo', iiprop:'url|mime|size|extmetadata', iiurlwidth:'640', iiextmetadatalanguage:'en', iiextmetadatafilter:'Artist|LicenseShortName|LicenseUrl|ImageDescription|Categories|Restrictions' });
-      const response = await bounded(() => fetchImpl(`${API}?${query}`, { headers: HEADER, signal: active, redirect:'error' }), active);
+      const response = await bounded(() => fetchImpl(`${API}?${query}`, { headers: HEADER, signal: active, redirect:'manual' }), active);
       if (!response.ok) { warn('HTTP_ERROR', response.status); void response.body?.cancel().catch(() => {}); throw upstream(); }
       stage = 'search_body';
       let data;
@@ -168,7 +168,7 @@ export async function findRecipePhoto(recipe, { fetchImpl = fetch, signal, timeo
       if (++attempts > 2) break;
       stage = 'image'; counts.downloads++;
       try {
-        const image = await bounded(() => fetchImpl(url, { headers:HEADER, signal:active, redirect:'error' }), active);
+        const image = await bounded(() => fetchImpl(url, { headers:HEADER, signal:active, redirect:'manual' }), active);
         if (!image.ok) { warn('HTTP_ERROR',image.status); externalFailure=true; void image.body?.cancel().catch(() => {}); continue; }
         const mimeType = image.headers.get('content-type')?.split(';')[0].trim();
         if (!['image/jpeg','image/png','image/webp'].includes(mimeType)) { warn('INVALID_MIME',image.status); externalFailure=true; void image.body?.cancel().catch(() => {}); continue; }

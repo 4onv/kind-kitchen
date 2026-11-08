@@ -27,7 +27,7 @@ export function createTigerCache({ config = {}, validate, fetchImpl = fetch, now
         timer = setTimeout(() => { controller.abort(); reject(Error('Bridge timeout')); }, Math.min(2000, Math.max(50, timeoutMs)));
       });
       const work = async () => {
-        const response = await fetchImpl(base + path, { method, redirect: 'error', signal: controller.signal, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: payload });
+        const response = await fetchImpl(base + path, { method, redirect: 'manual', signal: controller.signal, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: payload });
         if (!response.ok || !response.headers.get('content-type')?.includes('application/json') || Number(response.headers.get('content-length')) > MAX_BYTES) throw Error('Bridge unavailable');
         reader = response.body?.getReader();
         if (!reader) throw Error('Missing bridge body');

@@ -32,7 +32,7 @@ test('Tiger adapter uses narrow authenticated routes and revalidates shared reci
   assert.equal(calls[0].url, 'https://bridge.example/v1/cache/lookup');
   assert.deepEqual(JSON.parse(calls[0].options.body), { key });
   assert.equal(calls[0].options.headers.Authorization, `Bearer ${config.TIGER_BRIDGE_TOKEN}`);
-  assert.equal(calls[0].options.redirect, 'error');
+  assert.equal(calls[0].options.redirect, 'manual');
   assert.equal(calls[1].options.method, 'PUT');
   assert.ok(!calls[1].options.body.includes('not stored'));
 });
