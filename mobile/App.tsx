@@ -864,7 +864,7 @@ function Kitchen() {
             accessibilityRole="switch"
             accessibilityState={{ checked: voice }}
             aria-checked={voice}
-            accessibilityLabel="Voice mode"
+            accessibilityLabel="Automatic step reading"
             onPress={() => {
               setVoice(!voice);
               if (voice) stopVoice();
@@ -874,7 +874,7 @@ function Kitchen() {
             <Text
               style={{ color: voice ? "white" : C.green, fontWeight: "700" }}
             >
-              ◖ Voice {voice ? "on" : "off"}
+              ◖ Read {voice ? "on" : "off"}
             </Text>
           </Pressable>
         </View>

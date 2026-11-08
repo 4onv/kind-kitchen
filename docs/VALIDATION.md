@@ -3,7 +3,7 @@
 ## Voice commands and recent search history revision
 
 - 127 automated tests pass, including deterministic command parsing, negations, explicit safety acknowledgements, timer guards, capture cancellation, silence detection, device-speech shutdown, transcription bounds, and per-installation history isolation/deletion. Mobile TypeScript and the Worker/web build pass.
-- A 320-pixel browser check with synthetic speech passed ingredients/tools, review and helper gates, step navigation, timer controls, explanations, background shutdown, permission denial, local history reuse, and failure-safe clearing without deleting saved recipes. It recorded 34 mocked narrations, no microphone/playback overlap, no provider calls, and no runtime errors. This is not a physical microphone test.
+- A 320-pixel browser check with synthetic speech passed ingredients/tools, review and helper gates, step navigation, timer controls, explanations, background shutdown, permission denial, local history reuse, and failure-safe clearing without deleting saved recipes. A delayed-command check also confirmed that microphone shutdown prevents a pending timer start and late narration. It recorded 35 mocked narrations, no microphone/playback overlap, no provider calls, and no runtime errors. This is not a physical microphone test.
 - The app uses its existing hosted D1 database for recent searches (20 successful requests per signed installation, 30 days). Tiger Data and Cloudinary account registration does not yet establish a live integration.
 
 ## Search reliability revision
