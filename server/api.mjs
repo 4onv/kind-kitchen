@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { ApiError, validateCatalog, createServices } from './services.mjs';
 import { MAX_VOICE_BODY, validateVoiceCommand, VoiceCommandError } from './voice-command.mjs';
+import { normalizeRecipeSourceUrl } from '../mobile/src/recipeSource.mjs';
 export { ApiError, validateCatalog, localSearch, createServices } from './services.mjs';
 
 const MAX_BODY = 12_000;
@@ -54,9 +55,9 @@ async function readBody(req, maxBody = MAX_BODY) {
   catch { throw new ApiError(400, 'Send a valid JSON object.'); }
 }
 
-export function createApi({ catalog: rawCatalog, config = process.env, fetchImpl = fetch, now = Date.now }) {
+export function createApi({ catalog: rawCatalog, config = process.env, fetchImpl = fetch, now = Date.now, generateRecipe }) {
   if (!config.MOBILE_API_TOKEN || config.MOBILE_API_TOKEN.length < 24) throw new Error('Set MOBILE_API_TOKEN to a random value of at least 24 characters.');
-  const catalog = validateCatalog(rawCatalog), services = createServices({ catalog, config, fetchImpl });
+  const catalog = validateCatalog(rawCatalog), services = createServices({ catalog, config, fetchImpl, generateRecipe });
   const allowedOrigins = new Set((config.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean));
   const pairing = createPairingLimiter();
   const limits = new Map(); let active = 0;
@@ -147,7 +148,15 @@ export function createApi({ catalog: rawCatalog, config = process.env, fetchImpl
       }
       if (path === '/search' || path === '/recipe') {
         if (typeof body.query !== 'string' || !body.query.trim() || body.query.length > 180) throw new ApiError(400, 'Search must be between 1 and 180 characters.');
-        return json(200, await (path === '/recipe' ? services.recipe(body.query.trim()) : services.search(body.query.trim())));
+        if (path === '/recipe') {
+          let sourceUrl;
+          if (body.sourceUrl !== undefined) {
+            sourceUrl = normalizeRecipeSourceUrl(body.sourceUrl);
+            if (!sourceUrl) throw new ApiError(400, 'Provide a public HTTPS recipe link without a username or password.');
+          }
+          return json(200, await services.recipe(body.query.trim(), { sourceUrl }));
+        }
+        return json(200, await services.search(body.query.trim()));
       }
       if (typeof body.text !== 'string' || !body.text.trim() || body.text.length > 1800 || (body.slow !== undefined && typeof body.slow !== 'boolean')) throw new ApiError(400, 'Provide 1–1,800 characters and an optional slow boolean.');
       const audio = await services.narrate(body.text.trim(), body.slow === true);

@@ -835,6 +835,47 @@ test("explicit legacy Flash overrides use a compatible thinking budget", async (
   assert.deepEqual(request.generationConfig.thinkingConfig, { thinkingBudget: 0 });
 });
 
+test("provided source links enable URL context and are retained as recipe sources", async () => {
+  let request;
+  const sourceUrl = "https://www.instagram.com/reel/example/";
+  const result = await generateRecipePlan("Create a guide from this link", {
+    config: { GEMINI_API_KEY: "test" },
+    sourceUrl,
+    fetchImpl: async (_url, options) => {
+      request = JSON.parse(options.body);
+      return response(fixture());
+    },
+  });
+  assert.deepEqual(request.tools, [{ url_context: {} }]);
+  assert.match(request.contents[0].parts[0].text, /instagram\.com\/reel\/example/);
+  assert.deepEqual(result.recipe.sources[0], {
+    title: "Your link: www.instagram.com",
+    url: sourceUrl,
+  });
+});
+
+test("source URLs are forwarded to generation and kept separate in the recipe cache", async () => {
+  const urls = [];
+  const service = createServices({
+    catalog: [],
+    config: {},
+    generateRecipe: async (_query, options) => {
+      urls.push(options.sourceUrl);
+      return {
+        recipe: validateRecipePlan(fixture(), [
+          { title: "Link you provided", url: options.sourceUrl },
+        ]),
+        provider: "gemini",
+      };
+    },
+  });
+  const firstUrl = "https://example.com/first";
+  await service.recipe("Create a guide from this link", { sourceUrl: firstUrl });
+  await service.recipe("Create a guide from this link", { sourceUrl: firstUrl });
+  await service.recipe("Create a guide from this link", { sourceUrl: "https://example.com/second" });
+  assert.deepEqual(urls, [firstUrl, "https://example.com/second"]);
+});
+
 test("authenticated HTTP recipe endpoint returns new guides, validates requests, and bounds generation calls", async (t) => {
   const token = "recipe-test-token-at-least-24-characters";
   let calls = 0;

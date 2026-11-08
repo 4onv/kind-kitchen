@@ -1,5 +1,4 @@
-// Generated from the 37 bundled photos and their exported public asset filenames.
-// Update this map when a source JPEG changes; all originals remain bundled offline.
+// Maps photos present in the public asset export; unmapped photos use their bundled copy.
 export const cloudPhotoAssets: Readonly<Record<string, string>> = Object.freeze({
   "wash": "wash.8f9e63d4358366b5cb13e2673695975b.jpg",
   "spoons": "spoons.4d96039f39e57bd1d551402499bd3dbf.jpg",

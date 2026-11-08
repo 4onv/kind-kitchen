@@ -334,6 +334,18 @@ export const photos: Record<string, KitchenPhoto> = {
     changes: "Cropped to the named food, tool, or action; resized and JPEG-compressed. No generated content or retouching.",
     source: require("../assets/photos/banana-yogurt.jpg"),
   },
+  chickpeas: {
+    id: "chickpeas",
+    title: "Chickpeas in a ready-to-eat salad",
+    caption: "Ingredient reference: chickpeas. Other pictured foods are examples only.",
+    description: "Real chickpeas in a ready-to-eat salad. The pictured vegetables, dressing, and other foods are not extra ingredients. Use only the chickpeas and amount listed in your guide.",
+    author: "Compassionate Action for Animals",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Curry_in_a_Hurry_Chickpea_Bowl_(51383382685).jpg",
+    license: "CC BY-SA 2.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/2.0/",
+    changes: "Resized and JPEG-compressed. No food was added or retouched.",
+    source: require("../assets/photos/chickpeas.jpg"),
+  },
   bananaWhole: {
     id: "bananaWhole",
     title: "Whole banana",
@@ -360,9 +372,9 @@ export const photos: Record<string, KitchenPhoto> = {
   },
   yogurt: {
     id: "yogurt",
-    title: "Plain yogurt",
-    caption: "Ingredient reference: plain yogurt. Check the label on your own container.",
-    description: "A real bowl of plain yogurt. The photograph cannot identify ingredients or allergens in your product. Use the type and quantity listed in your guide.",
+    title: "Plain yogurt in a glass bowl",
+    caption: "Ingredient reference: the white food is plain yogurt; the bowl is only its dish.",
+    description: "A real serving of thick plain yogurt in a clear glass bowl. The yogurt is the white food; the bowl is only its dish. The photograph cannot identify ingredients or allergens in your product. Use the type and quantity listed in your guide.",
     author: "Janet Guynn / Alabama Extension",
     sourceUrl: "https://commons.wikimedia.org/wiki/File:Plain_Yogurt.jpg",
     license: "CC0",
@@ -508,6 +520,7 @@ export function getIngredientPhoto(name: string): KitchenPhoto | null {
   if (/\b(without|no|free from|flavou?red|flavou?ring|powder|flour|juice|smoothie|cake|pancake|muffin|ice cream)\b/.test(text)) return null;
   // Preparation labels do not change the pictured ingredient; dietary qualifiers do.
   text = text.replace(/^(?:(?:pre washed|ready to eat)\s*,?\s*)+/, "").trim();
+  if (/^(?:(?:canned|drained|rinsed|cooked|ready to eat|whole)\s+)*(?:chickpeas?|garbanzo beans?)$/.test(text)) return photos.chickpeas;
   if (/^(?:(?:a|one|small|medium|large|ripe|yellow|fresh|whole|peeled|sliced|chopped|mashed)\s+)*bananas?$/.test(text)) {
     return /\bmashed\b/.test(text) ? photos.bananaMashed : /\b(peeled|sliced|chopped)\b/.test(text) ? photos.bananaPeeled : photos.bananaWhole;
   }
