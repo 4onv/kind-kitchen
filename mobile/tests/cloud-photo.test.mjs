@@ -12,19 +12,20 @@ vm.runInNewContext(ts.transpileModule(readFileSync(catalogUrl, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText, { exports: catalog, require: value => value });
 
-test('every Cloudinary mapping names the exact real photo also bundled for offline use', () => {
+test('Cloudinary mappings name the exact bundled photo present in the public asset export', () => {
   const photos = Object.values(catalog.photos);
-  assert.equal(Object.keys(cloudPhotoAssets).length, photos.length);
-  assert.equal(photos.length, 37);
+  assert.equal(photos.length, 38);
   assert.equal(readdirSync(new URL('../assets/photos/', import.meta.url)).filter(name => name.endsWith('.jpg')).length, photos.length);
-  for (const photo of photos) {
-    const filename = cloudPhotoAssets[photo.id];
+  for (const [photoId, filename] of Object.entries(cloudPhotoAssets)) {
+    const photo = photos.find(candidate => candidate.id === photoId);
+    assert(photo, `${photoId} must exist in the photo catalog`);
     const stem = photo.source.split('/').at(-1).replace(/\.jpg$/, '');
     assert.match(filename, new RegExp('^' + stem + '\\.[a-f0-9]{32}\\.jpg$'), photo.id);
     const bundled = readFileSync(new URL(photo.source, catalogUrl));
     const exportedHash = filename.split('.').at(-2);
     assert.equal(createHash('md5').update(bundled).digest('hex'), exportedHash, photo.id + ' must remain the same credited photograph');
   }
+  assert.equal(cloudPhotoUrl('chickpeas'), null, 'the new photo has no public asset export and must use its bundled copy');
 });
 
 test('photo delivery fixes the cloud/source hosts and only allows bounded non-generative transforms', () => {

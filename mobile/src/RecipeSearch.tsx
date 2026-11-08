@@ -8,12 +8,14 @@ import {
   View,
 } from "react-native";
 import type { ConnectionState } from "./connection";
+import { normalizeRecipeSourceUrl } from "./recipeSource.mjs";
 export type RecipeSearchProps = {
   query: string;
   correctedQuery?: string | null;
   retryAt?: number;
   onChangeQuery: (text: string) => void;
   onSearch: (query?: string) => void;
+  onUseLink: (url: string) => void;
   onCancel: () => void;
   busy: boolean;
   elapsed: number;
@@ -26,9 +28,11 @@ export type RecipeSearchProps = {
 };
 export default function RecipeSearch(p: RecipeSearchProps) {
   const [now, setNow] = useState(Date.now);
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [sourceError, setSourceError] = useState("");
+  const [submittedLink, setSubmittedLink] = useState<string | null>(null);
   useEffect(() => {
-    setNow(Date.now());
-    if (!p.retryAt || p.retryAt <= Date.now()) return;
+    if (!p.retryAt) return;
     const timer = setInterval(() => {
       const next = Date.now();
       setNow(next);
@@ -107,7 +111,10 @@ export default function RecipeSearch(p: RecipeSearchProps) {
       </View>
       {!!p.query &&
         !p.busy &&
-        action("Find a recipe", () => p.onSearch(), false, !canSearch)}
+        action("Find a recipe", () => {
+          setSubmittedLink(null);
+          p.onSearch();
+        }, false, !canSearch)}
       {p.query.length > 0 && p.query.trim().length < 3 && (
         <Text style={styles.hint}>Type at least 3 letters.</Text>
       )}
@@ -116,6 +123,52 @@ export default function RecipeSearch(p: RecipeSearchProps) {
           Using “{p.correctedQuery}” for this search.
         </Text>
       )}
+      <View style={styles.sourcePanel}>
+        <Text style={styles.sourceTitle}>Use a recipe link</Text>
+        <Text style={styles.hint}>
+          Paste a public recipe page, video, or reel link. Some sites limit access;
+          check the guide with your helper.
+        </Text>
+        <TextInput
+          accessibilityLabel="Recipe website, video, or reel link"
+          accessibilityHint="Paste a public HTTPS link, then tap Make a guide from this link."
+          value={sourceUrl}
+          onChangeText={(value) => {
+            setSourceUrl(value);
+            setSourceError("");
+            setSubmittedLink(null);
+          }}
+          editable={!p.busy}
+          maxLength={2048}
+          keyboardType="url"
+          autoCapitalize="none"
+          autoCorrect={false}
+          placeholder="https://..."
+          placeholderTextColor="#617B90"
+          style={[styles.input, p.large && styles.large]}
+        />
+        {!!sourceError && (
+          <Text accessibilityRole="alert" style={styles.hint}>
+            {sourceError}
+          </Text>
+        )}
+        {!!sourceUrl.trim() &&
+          action(
+            "Make a guide from this link",
+            () => {
+              const normalized = normalizeRecipeSourceUrl(sourceUrl);
+              if (!normalized) {
+                setSourceError("Enter a valid public HTTPS link.");
+                return;
+              }
+              setSourceError("");
+              setSubmittedLink(normalized);
+              p.onUseLink(normalized);
+            },
+            false,
+            p.busy,
+          )}
+      </View>
       {p.connection === "checking" && !p.busy && (
         <Text accessibilityLiveRegion="polite" style={styles.status}>
           Connecting automatically…
@@ -158,7 +211,10 @@ export default function RecipeSearch(p: RecipeSearchProps) {
               )}
             </View>
           )}
-          {p.error.retryable && action("Try again", () => p.onSearch(), false, retrySeconds > 0)}
+          {p.error.retryable && action("Try again", () => {
+            if (submittedLink) p.onUseLink(submittedLink);
+            else p.onSearch();
+          }, false, retrySeconds > 0)}
           {action(
             "Use a ready recipe",
             () => {
@@ -201,6 +257,21 @@ const styles = StyleSheet.create({
     borderColor: "#B8CFDF",
     borderRadius: 17,
     marginTop: 3,
+  },
+  sourcePanel: {
+    gap: 9,
+    marginTop: 10,
+    padding: 15,
+    borderRadius: 18,
+    backgroundColor: "#EAF2F9",
+    borderWidth: 1,
+    borderColor: "#CCDDEA",
+  },
+  sourceTitle: {
+    color: "#243D56",
+    fontSize: 18,
+    lineHeight: 25,
+    fontWeight: "600",
   },
   input: {
     flex: 1,

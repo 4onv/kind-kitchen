@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import type { Recipe } from "./types";
 import MealArt from "./MealArt";
 import { PhotoImage } from "./PhotoViewer";
@@ -16,9 +16,23 @@ export default function RecipeOverview(p: Props) {
   const [station, setStation] = useState(0);
   const r = p.recipe;
   const ingredients = r.ingredients.map(item => ({ id: item.id, title: item.name, amount: item.amount, photo: getIngredientPhoto(item.name), fallback: item.emoji }));
-  const tools = r.tools.map((title, i) => ({ id: `tool-${i}`, title, amount: "", photo: getToolPhoto(title), fallback: "◇" }));
+  const tools = r.tools.map((title, i) => ({
+    id: `tool-${i}`,
+    title,
+    amount: "",
+    photo: getToolPhoto(title),
+    measure: measuringToolLabel(title),
+    fallback: "◇",
+  }));
   const items = station === 0 ? ingredients : tools;
   const gathered = items.filter(item => p.ready.includes(item.id)).length;
+  async function openSource(url: string) {
+    try {
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert("Could not open the link", "Please try again when your phone is connected to the internet.");
+    }
+  }
   return <View>
     <View style={s.topline}>
       <Pressable accessibilityRole="button" onPress={p.onBack} style={s.link}><Text style={s.linkText}>← My kitchen</Text></Pressable>
@@ -51,7 +65,7 @@ export default function RecipeOverview(p: Props) {
       <Text style={s.small}>Tap a card when you have it.</Text>
       <View style={s.grid}>
         {items.map(item => <Pressable key={item.id} accessibilityRole="checkbox" accessibilityLabel={`${item.amount} ${item.title}`} accessibilityState={{ checked: p.ready.includes(item.id) }} onPress={() => p.onToggle(item.id)} style={[s.item, p.large && { width: "100%" }, p.ready.includes(item.id) && s.itemReady]}>
-          <View style={s.itemPhoto}>{item.photo ? <PhotoImage photo={item.photo} contain /> : <Text accessibilityElementsHidden style={s.fallback}>{item.fallback}</Text>}<View style={[s.check, p.ready.includes(item.id) && s.checked]}><Text style={p.ready.includes(item.id) ? s.white : s.linkText}>{p.ready.includes(item.id) ? "✓" : "○"}</Text></View></View>
+          <View style={s.itemPhoto}>{("measure" in item && typeof item.measure === "string") ? <MeasuringSpoonArt label={item.measure} /> : item.photo ? <PhotoImage photo={item.photo} contain /> : <Text accessibilityElementsHidden style={s.fallback}>{item.fallback}</Text>}<View style={[s.check, p.ready.includes(item.id) && s.checked]}><Text style={p.ready.includes(item.id) ? s.white : s.linkText}>{p.ready.includes(item.id) ? "✓" : "○"}</Text></View></View>
           {!!item.amount && <Text style={[s.amount, p.large && s.large]}>{item.amount}</Text>}
           <Text style={[s.itemTitle, p.large && s.large]}>{item.title}</Text>
           {item.photo && <Text style={s.example}>Photo example</Text>}
@@ -72,6 +86,33 @@ export default function RecipeOverview(p: Props) {
       <Pressable accessibilityRole="button" accessibilityState={{ disabled: r.origin === "gemini" && !p.helperChecked }} disabled={r.origin === "gemini" && !p.helperChecked} onPress={p.onStart} style={[s.primary, r.origin === "gemini" && !p.helperChecked && { opacity: 0.45 }]}><Text style={s.primaryText}>I’m ready. Let’s cook →</Text></Pressable>
       <Text style={s.foot}>You can pause whenever you need.</Text>
     </View>}
+    {!!r.sources?.length && <View style={s.source}>
+      <Text accessibilityRole="header" style={s.allergyTitle}>Recipe source link</Text>
+      <Text style={s.small}>Some websites may limit what the guide can read. Check the source and recipe details with your helper.</Text>
+      {r.sources.map((source, index) => <Pressable key={`${source.url}-${index}`} accessibilityRole="link" accessibilityLabel={`Open recipe source: ${source.title}`} onPress={() => void openSource(source.url)} style={s.sourceLink}>
+        <Text style={s.linkText}>{source.title || "Open recipe source"} ↗</Text>
+      </Pressable>)}
+    </View>}
+  </View>;
+}
+function measuringToolLabel(title: string): string | null {
+  const text = title.toLowerCase();
+  if (/\bquarter[- ]teaspoon\b|¼\s*(?:tsp|teaspoon)\b|\b1\/4\s*(?:tsp|teaspoon)\b/.test(text)) return "¼ tsp · 1.25 mL";
+  if (/\bhalf[- ]teaspoon\b|½\s*(?:tsp|teaspoon)\b|\b1\/2\s*(?:tsp|teaspoon)\b/.test(text)) return "½ tsp · 2.5 mL";
+  if (/\bteaspoons?\b|\btsp\b/.test(text)) return "1 tsp · 5 mL";
+  if (/\btablespoons?\b|\btbsp\b/.test(text)) return "1 tbsp · 15 mL";
+  return null;
+}
+function MeasuringSpoonArt({ label }: { label: string }) {
+  const tablespoon = label.includes("tbsp");
+  const size = tablespoon ? 38 : label.startsWith("1 tsp") ? 29 : label.startsWith("½") ? 24 : 20;
+  return <View accessible accessibilityRole="image" accessibilityLabel={`Measuring spoon illustration, ${label}. Illustration only; use a spoon with this marking.`} style={s.measureArt}>
+    <Text style={s.measureLabel}>{label}</Text>
+    <View style={s.measureSpoon}>
+      <View style={[s.measureBowl, { width: size, height: Math.round(size * 0.72) }]} />
+      <View style={[s.measureHandle, { width: Math.max(34, 70 - size / 2) }]} />
+    </View>
+    <Text style={s.measureCaption}>measuring spoon</Text>
   </View>;
 }
 const s = StyleSheet.create({
@@ -79,6 +120,14 @@ const s = StyleSheet.create({
   link: { minHeight: 48, justifyContent: "center" }, linkText: { color: "#315E83", fontWeight: "600", fontSize: 16, lineHeight: 23 },
   save: { minHeight: 44, borderRadius: 24, backgroundColor: "#DFEDF8", paddingHorizontal: 17, justifyContent: "center" },
   cover: { backgroundColor: "#DCECF7", borderRadius: 30, borderWidth: 1, borderColor: "#C8DEED", padding: 20, overflow: "hidden", marginTop: 10 },
+  source: { backgroundColor: "#EAF2F9", borderRadius: 20, padding: 16, gap: 8, marginTop: 18 },
+  sourceLink: { minHeight: 44, justifyContent: "center" },
+  measureArt: { flex: 1, backgroundColor: "#F8FCFF", justifyContent: "center", alignItems: "center", gap: 5, padding: 5 },
+  measureLabel: { color: "#243D56", fontSize: 12, lineHeight: 16, fontWeight: "700", textAlign: "center" },
+  measureSpoon: { flexDirection: "row", alignItems: "center" },
+  measureBowl: { borderWidth: 2, borderColor: "#315E83", borderTopLeftRadius: 20, borderTopRightRadius: 20, borderBottomLeftRadius: 13, borderBottomRightRadius: 13, backgroundColor: "#DFEDF8" },
+  measureHandle: { height: 5, marginLeft: -2, borderRadius: 4, backgroundColor: "#315E83" },
+  measureCaption: { color: "#536C80", fontSize: 9, lineHeight: 12, textAlign: "center" },
   coverTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   orbit: { position: "absolute", width: 330, height: 330, borderRadius: 180, borderWidth: 1, borderColor: "#FFFFFFB0", right: -170, top: -80 },
   kicker: { color: "#4D718C", fontSize: 10, lineHeight: 16, fontWeight: "700", letterSpacing: 1.6 },

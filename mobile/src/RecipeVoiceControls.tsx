@@ -20,8 +20,8 @@ export default function RecipeVoiceControls(p: Props) {
   const status = p.speaking ? p.error ? "Reading to you. Use Pause reading." : "Reading to you. You can interrupt." : p.status === "listening" ? "Listening. Say a command." : p.status === "processing" ? "Checking what you said…" : p.status === "paused" ? "Getting ready to listen." : "Microphone off.";
   return (
     <View style={styles.panel}>
-      <Text accessibilityRole="header" style={styles.title}>Talk to your recipe</Text>
-      <Text style={text}>{p.active ? status : 'Optional: say “done” or “repeat”.'}</Text>
+      <Text accessibilityRole="header" style={styles.title}>Optional voice control</Text>
+      <Text style={text}>{p.active ? status : "The microphone stays off until you turn it on. You can use every button without it."}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel={p.active ? "Stop listening" : "Start talking to my recipe"} onPress={p.active ? p.onStop : p.onStart} style={[styles.button, p.active && styles.stop]}>
         <Text style={[styles.buttonText, p.large && styles.large]}>{p.active ? "Turn microphone off" : "Turn microphone on"}</Text>
       </Pressable>
@@ -34,7 +34,7 @@ export default function RecipeVoiceControls(p: Props) {
         {!!p.response && <Text accessibilityLiveRegion="polite" style={text}>{p.response}</Text>}
       </>}
       {!!p.error && <Text accessibilityRole="alert" style={text}>{p.error}</Text>}
-      {!p.active && <Text style={styles.hint}>When on, short recordings are sent for speech recognition.</Text>}
+      {!p.active && <Text style={styles.hint}>Microphone access is requested only after you tap “Turn microphone on”. Short recordings are sent for speech recognition.</Text>}
     </View>
   );
 }

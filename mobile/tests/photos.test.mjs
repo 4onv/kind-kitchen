@@ -64,10 +64,10 @@ test("banana yogurt steps use the actual foods, with distinct peel, measure, add
 });
 
 test("ingredient references avoid unrelated foods and allergy-sensitive substitutions", () => {
-  for (const [name, id] of [["Ripe banana", "bananaWhole"], ["Plain yogurt", "yogurt"], ["Unsweetened Greek yoghurt", "yogurt"], ["Cucumber", "cucumber"], ["Lettuce leaves", "lettuce"], ["Grated carrot", "carrot"], ["Grated cheese", "cheese"], ["Whole wheat bread", "bread"]]) {
+  for (const [name, id] of [["Ripe banana", "bananaWhole"], ["Plain yogurt", "yogurt"], ["Unsweetened Greek yoghurt", "yogurt"], ["Canned chickpeas", "chickpeas"], ["Garbanzo beans", "chickpeas"], ["Cucumber", "cucumber"], ["Lettuce leaves", "lettuce"], ["Grated carrot", "carrot"], ["Grated cheese", "cheese"], ["Whole wheat bread", "bread"]]) {
     assert.equal(getIngredientPhoto(name)?.id, id, name);
   }
-  for (const name of ["Banana bread", "Coconut yogurt", "Dairy-free yogurt", "Vegan grated cheese", "Grated mozzarella", "Cream cheese", "Chickpeas", "Peanut butter", "Plain yogurt or dairy-free alternative", "Banana flour", "Banana and yogurt", "Vegetable soup"]) {
+  for (const name of ["Banana bread", "Coconut yogurt", "Dairy-free yogurt", "Vegan grated cheese", "Grated mozzarella", "Cream cheese", "Peanut butter", "Plain yogurt or dairy-free alternative", "Banana flour", "Banana and yogurt", "Vegetable soup"]) {
     assert.equal(getIngredientPhoto(name), null, name);
   }
   for (const title of ["Peanut-free Kung Pao chicken", "Banana yogurt smoothie", "Dairy-free banana yogurt bowl", "Banana yogurt pancakes", "Vegan beef tacos"]) assert.equal(getRecipePhoto("generated", title).id, "bowl", title);

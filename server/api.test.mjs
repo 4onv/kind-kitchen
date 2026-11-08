@@ -102,6 +102,30 @@ test('HTTP rate limiting bounds authenticated requests', async t => {
   assert.equal(limited.status, 429); assert.equal(limited.headers.get('retry-after'), '60');
 });
 
+test('recipe endpoint rejects unsafe source links before generation', async t => {
+  const token = 'source-test-token-at-least-24-characters';
+  let generated = false;
+  const server = createApi({
+    catalog: [],
+    config: { MOBILE_API_TOKEN: token, GEMINI_API_KEY: 'test' },
+    generateRecipe: async () => { generated = true; throw new Error('Must not generate'); },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise(resolve => {
+    server.closeAllConnections();
+    server.close(resolve);
+  }));
+  const call = (body) => fetch(`http://127.0.0.1:${server.address().port}/recipe`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const response = await call({ query: 'Create a guide from this link', sourceUrl: 'http://127.0.0.1/' });
+  assert.equal(response.status, 400);
+  assert.equal(generated, false);
+});
+
 test('phone pairing requires a valid code and returns only the existing access token', async t => {
   const pairCode = '620314';
   const call = await api(t, { config: { ...config, MOBILE_PAIR_CODE: pairCode } });

@@ -703,11 +703,19 @@ function Kitchen() {
     setRanked(null);
     setSearchError(null);
   }
-  async function search(requested?: string, connected?: KitchenConnection) {
+  async function search(
+    requested?: string,
+    connected?: KitchenConnection,
+    sourceUrl?: string,
+  ) {
     if (!loaded || searchInFlight.current) return;
     Keyboard.dismiss();
-    const originalQuery = (requested ?? query).trim();
-    const input = normalizeRecipeQuery(originalQuery);
+    const originalQuery = sourceUrl
+      ? "Recipe from a provided link"
+      : (requested ?? query).trim();
+    const input = sourceUrl
+      ? "Create a cooking guide from the provided recipe link"
+      : normalizeRecipeQuery(originalQuery);
 
     if (input.length < 3) {
       setSearchError({
@@ -722,7 +730,7 @@ function Kitchen() {
     setCorrectedQuery(correction);
     setSearchError(null);
     setNotice("");
-    const previousId = requestedRecipeId(recipeRequests, input);
+    const previousId = sourceUrl ? undefined : requestedRecipeId(recipeRequests, input);
     const previous = recipes.find(r => r.id === previousId);
     if (previous) {
       setRecipeRequests(all => rememberRecipeRequest(all, originalQuery, previous.id));
@@ -733,7 +741,7 @@ function Kitchen() {
       setNotice(`${correction ? `Using “${correction}” for this search. ` : ""}Opened the guide already on this phone.`);
       return;
     }
-    const readyRecipes = requestNeedsExactMatch(input) ? [] : recipes.filter((r) =>
+    const readyRecipes = sourceUrl || requestNeedsExactMatch(input) ? [] : recipes.filter((r) =>
       recipeMatches(input, [
         r.title,
         ...r.tags,
@@ -756,7 +764,7 @@ function Kitchen() {
       return;
     }
     const cooldown = searchCooldown.current;
-    if (cooldown?.key === recipeQueryKey(input) && Date.now() < cooldown.retryAt) {
+    if (!sourceUrl && cooldown?.key === recipeQueryKey(input) && Date.now() < cooldown.retryAt) {
       setSearchError({ ...cooldown, retryable: true });
       return;
     }
@@ -781,7 +789,7 @@ function Kitchen() {
             "Content-Type": "application/json",
             Authorization: "Bearer " + active.token,
           },
-          body: JSON.stringify({ query: input, originalQuery }),
+          body: JSON.stringify({ query: input, originalQuery, ...(sourceUrl ? { sourceUrl } : {}) }),
           signal: request.signal,
         },
         75000,
@@ -807,7 +815,7 @@ function Kitchen() {
             title: response.status === 429 ? "Online recipes need a pause" : "This recipe is still being prepared",
             message: typeof body.error === "string" ? body.error : "Try again shortly. You can still open recipes already on this phone.",
           };
-          searchCooldown.current = problem;
+          if (!sourceUrl) searchCooldown.current = problem;
           setSearchError({ ...problem, retryable: true });
           return;
         }
@@ -834,7 +842,8 @@ function Kitchen() {
           "This recipe needs another check. Please try again or choose a saved recipe.",
         );
       setCustomRecipes((all) => [...all.filter((r) => r.id !== next.id), next]);
-      setRecipeRequests(all => rememberRecipeRequest(all, originalQuery, next.id));
+      if (!sourceUrl)
+        setRecipeRequests(all => rememberRecipeRequest(all, originalQuery, next.id));
       void recipeHistory.refresh();
       setRanked([next.id]);
       setCategory("All");
@@ -980,6 +989,9 @@ function Kitchen() {
                 onChangeQuery={changeQuery}
                 onSearch={(value) => {
                   void search(value);
+                }}
+                onUseLink={(url) => {
+                  void search(undefined, undefined, url);
                 }}
                 onCancel={cancelSearch}
                 busy={searching}
@@ -1409,8 +1421,8 @@ function Kitchen() {
               </View>
               {[
                 {
-                  name: "Voice mode",
-                  hint: "Read each new step aloud.",
+                  name: "Read steps aloud",
+                  hint: "Read each new step aloud. This does not turn on the microphone.",
                   value: voice,
                   set: (v: boolean) => {
                     setVoice(v);
