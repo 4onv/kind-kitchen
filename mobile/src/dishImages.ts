@@ -27,7 +27,7 @@ export function parseDishImage(value: unknown): DishImage | null {
 // Exact content identity: editing ingredients, quantities or methods invalidates
 // the phone's picture. IDs and search spelling alone must never choose a photo.
 export function dishImageSignature(recipe: Recipe): string {
-  return JSON.stringify([recipe.title, recipe.description, recipe.servings, recipe.tags,
+  return JSON.stringify(["dish-photo-v3", recipe.title, recipe.description, recipe.servings, recipe.tags,
     recipe.allergens, recipe.ingredients.map(i => [i.name, i.amount]), recipe.steps.map(s => s.instruction)]);
 }
 export function dishImageUrl(base: string, key: string): string {

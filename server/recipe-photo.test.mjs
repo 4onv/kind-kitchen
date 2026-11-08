@@ -23,10 +23,40 @@ test('actual reusable fries guide tries its oven method first, then a labelled f
   const fries=getReusableRecipe('fries').recipe,queries=[];
   const p=page();p.title='File:French fries.png';p.imageinfo[0].extmetadata.ImageDescription.value='French fries';
   const result=await findRecipePhoto(fries,{fetchImpl:async url=>{
-    if(url.includes('/w/api.php?')){const query=new URL(url).searchParams.get('gsrsearch');queries.push(query);return Response.json({query:{pages:query.includes('oven fries')?[]:[p]}});}
+    if(url.includes('/w/api.php?')){const params=new URL(url).searchParams;const query=params.get('gsrsearch');queries.push(query||params.get('titles'));return Response.json({query:{pages:!query||query.includes('oven fries')?[]:[p]}});}
     return new Response(png,{headers:{'content-type':'image/png'}});
   }});
-  assert.equal(queries.length,2);assert.match(queries[0],/oven fries/);assert.match(queries[1],/french fries/);assert.equal(result.generated,false);
+  assert.equal(queries.length,3);assert.equal(queries[0],'File:French fries with salt.jpg');assert.match(queries[1],/oven fries/);assert.match(queries[2],/french fries/);assert.equal(result.generated,false);
+});
+
+test('three visually reviewed references are requested by exact file title with current licensing',async()=>{
+  for(const [recipe,file] of [[getReusableRecipe('fries').recipe,'File:French fries with salt.jpg'],[{title:'Easy potato salad'},'File:Potato Salad.jpg'],[{title:'Egg fried rice'},'File:"Egg Fried Rice".jpg']]) {
+    const p=page();p.title=file;p.imageinfo[0].extmetadata.ImageDescription.value=file;
+    let calls=0;
+    const result=await findRecipePhoto(recipe,{fetchImpl:async url=>{
+      calls++;
+      if(calls===1){const params=new URL(url).searchParams;assert.equal(params.get('titles'),file);assert.equal(params.has('generator'),false);assert.match(params.get('iiprop'),/extmetadata/);return Response.json({query:{pages:[p]}});}
+      return new Response(png,{headers:{'content-type':'image/png'}});
+    }});
+    assert.equal(calls,2);assert.equal(decodeURIComponent(new URL(result.sourceUrl).pathname),`/wiki/${file.replace(/ /g,'_')}`);
+  }
+});
+
+test('reviewed references are never borrowed for different toppings or potato types',async()=>{
+  for(const title of ['Sweet potato fries','Cheese french fries','Potato salad with bacon','Chicken egg fried rice']) {
+    await assert.rejects(findRecipePhoto({title},{fetchImpl:async url=>{
+      const params=new URL(url).searchParams;assert.equal(params.has('titles'),false);return Response.json({batchcomplete:true});
+    }}),{code:'RECIPE_PHOTO_UNAVAILABLE'});
+  }
+});
+
+test('mixed meals and collages are rejected despite matching the requested dish words',()=>{
+  for(const extra of ['momos','sausage','burger','milkshake','dumplings','noodles','food collage','buffet','meal combo']) {
+    const p=page();p.title=`File:French fries,${extra}.jpg`;p.imageinfo[0].extmetadata.ImageDescription.value='French fries';
+    assert.equal(recipePhotoCandidateScore(p,{title:'French fries'}),-1,extra);
+  }
+  const p=page();p.title='File:French fries.jpg';p.imageinfo[0].extmetadata.ImageDescription.value='French fries served beside momos.';
+  assert.equal(recipePhotoCandidateScore(p,{title:'French fries'}),-1);
 });
 test('strict matches reject another pizza, wrong ingredients, people, generated images and unrelated substrings', () => {
   assert.ok(recipePhotoCandidateScore(page(),recipe)>0);
