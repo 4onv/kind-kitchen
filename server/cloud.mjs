@@ -7,6 +7,10 @@ import { createSearchHistory } from './search-history.mjs';
 import { normalizeRecipeQuery, recipeQueryKey } from '../mobile/src/recipeQuery.mjs';
 import { normalizeRecipeSourceUrl } from '../mobile/src/recipeSource.mjs';
 import { withinDeadline } from './deadline.mjs';
+import { createRecipeImageStore } from './recipe-image-store.mjs';
+import { RecipeImageError } from './recipe-image.mjs';
+import { validateCachedRecipe } from './recipe-cache.mjs';
+import { createTigerCache } from './tiger-data.mjs';
 
 const HOUR = 3600, DAY = 86400, MAX_BODY = 12000;
 const audience = 'kind-kitchen-mobile';
@@ -107,7 +111,9 @@ async function consume(db, time, buckets) {
     const limit = details.find(item => item.key === blocked?.key) || details[0];
     const minutes = Math.max(1, Math.ceil(limit.retryAfter / 60));
     const wait = minutes < 60 ? `${minutes} minute${minutes === 1 ? '' : 's'}` : `${Math.ceil(minutes / 60)} hour${Math.ceil(minutes / 60) === 1 ? '' : 's'}`;
-    const message = limit.code.startsWith('RECIPE_')
+    const message = limit.code.startsWith('IMAGE_')
+      ? `New dish images are paused for about ${wait}. Saved images and recipes are still available.`
+      : limit.code.startsWith('RECIPE_')
       ? `New recipe searches are paused for about ${wait}. You can still open saved recipes or repeat a search that already worked.`
       : `This service has reached its current allowance. Please try again in about ${wait}.`;
     throw new CloudError(429, message, limit.retryAfter, limit.code);
@@ -116,11 +122,13 @@ async function consume(db, time, buckets) {
 
 /**
  * Native API handler shared by route handlers and isolated tests. Never imports Node HTTP.
- * @param {{config: Record<string, any>, catalog?: Array<{id: string, title: string, description: string, tags: string[]}>, now?: () => number, fetchImpl?: typeof fetch, services?: {recipe: (query: string, options: {beforeGenerate: () => Promise<void>}) => Promise<any>, narrate: (text: string, slow: boolean, options?: {beforeGenerate: () => Promise<void>}) => Promise<Uint8Array>, voiceCommand?: (input: any) => Promise<any>}}} options
+ * @param {{config: Record<string, any>, catalog?: Array<{id: string, title: string, description: string, tags: string[]}>, now?: () => number, fetchImpl?: typeof fetch, generateImage?: (recipe: any, options: any) => Promise<any>, services?: {recipe: (query: string, options: {beforeGenerate: () => Promise<void>}) => Promise<any>, narrate: (text: string, slow: boolean, options?: {beforeGenerate: () => Promise<void>}) => Promise<Uint8Array>, voiceCommand?: (input: any) => Promise<any>}}} options
  */
-export function createCloudApi({ config, catalog = [], now = Date.now, fetchImpl = fetch, services: injectedServices }) {
-  const services = injectedServices || createServices({ catalog: validateCatalog(catalog), config, fetchImpl, now });
+export function createCloudApi({ config, catalog = [], now = Date.now, fetchImpl = fetch, services: injectedServices, generateImage }) {
+  const tiger = createTigerCache({ config, validate: validateCachedRecipe, fetchImpl, now });
+  const services = injectedServices || createServices({ catalog: validateCatalog(catalog), config, fetchImpl, now, externalCache: tiger });
   const history = createSearchHistory({ db: config.MOBILE_DB, now });
+  const images = createRecipeImageStore({ db: config.MOBILE_DB, bucket: config.BUCKET, config, now, fetchImpl, generateImage });
   return async function handle(request) {
     const headers = new Headers({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
     const json = (status, data) => Response.json(data, { status, headers });
@@ -140,10 +148,19 @@ export function createCloudApi({ config, catalog = [], now = Date.now, fetchImpl
         return new Response(null, { status: 204, headers });
       }
       const action = url.pathname.split('/').pop();
-      if (!['session', 'connection', 'recipe', 'narrate', 'voice-command', 'history'].includes(action)) return json(404, { error: 'Not found.' });
-      const methods = action === 'history' ? ['GET', 'POST', 'DELETE'] : action === 'connection' ? ['GET'] : ['POST'];
+      if (!['session', 'connection', 'recipe', 'narrate', 'voice-command', 'history', 'recipe-image', 'dish-image'].includes(action)) return json(404, { error: 'Not found.' });
+      const methods = action === 'history' ? ['GET', 'POST', 'DELETE'] : ['connection', 'dish-image'].includes(action) ? ['GET'] : ['POST'];
       if (!methods.includes(request.method)) return json(405, { error: 'This request method is not supported.' });
       if (config.MOBILE_API_DISABLED === 'true') throw unavailable();
+      if (action === 'dish-image') {
+        const image = await images.getImage(url.searchParams.get('key'));
+        if (!image) return json(404, { error: 'This dish image is not available.' });
+        headers.set('Content-Type', image.mimeType);
+        headers.set('Content-Length', String(image.size));
+        headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+        if (image.etag) headers.set('ETag', image.etag);
+        return new Response(image.body, { status: 200, headers });
+      }
       const secret = sessionSecret(config), db = config.MOBILE_DB;
       if (!db || typeof db.prepare !== 'function') throw unavailable();
       const time = Math.floor(now() / 1000);
@@ -184,7 +201,50 @@ export function createCloudApi({ config, catalog = [], now = Date.now, fetchImpl
         await history.record(device, original.trim(), normalizeRecipeQuery(query), { id: body.recipeId, title: body.recipeTitle.trim() });
         return json(200, { ok: true });
       }
-      const body = await bodyJson(request, action === 'voice-command' ? MAX_VOICE_BODY : MAX_BODY);
+      const body = await bodyJson(request, action === 'voice-command' ? MAX_VOICE_BODY : action === 'recipe-image' ? 200_000 : MAX_BODY);
+      if (action === 'recipe-image') {
+        await withinDeadline(() => consume(db, time, [
+          { key: `image-request:device:${device}`, window: 60, limit: 60, code: 'IMAGE_REQUEST_LIMIT' },
+          { key: 'image-request:global', window: 60, limit: 600, code: 'IMAGE_REQUEST_LIMIT' },
+        ]), 2000, unavailable);
+        let recipe;
+        try {
+          // Revalidate full legacy phone guides too; no client prompt or image URL
+          // can bypass the cooking validator or enter the object store.
+          recipe = validateCachedRecipe({ provider: 'gemini', recipe: { ...body.recipe, glossary: body.recipe?.glossary ?? [] } }).recipe;
+        } catch { throw new CloudError(400, 'This recipe could not be checked for a dish image.', undefined, 'RECIPE_IMAGE_INVALID_RECIPE'); }
+        const image = await images.getOrCreate(recipe, { signal: request.signal, beforeGenerate: async () => {
+          const provider = config.RECIPE_IMAGE_PROVIDER || 'commons';
+          if (!['commons', 'gemini'].includes(provider) || (provider === 'gemini' && !config.GEMINI_API_KEY)) throw new CloudError(503, 'This picture provider is not connected.', undefined, 'RECIPE_IMAGE_NOT_CONFIGURED');
+          if (provider !== 'commons' && config.MOBILE_PAID_API_DISABLED === 'true') throw new CloudError(503, 'New dish images are temporarily paused. Saved images remain available.', undefined, 'RECIPE_IMAGE_UNAVAILABLE');
+            const free = provider === 'commons';
+            const hourly = safeLimit(config.MOBILE_IMAGE_HOURLY_LIMIT, free ? 120 : 20, 200);
+          await consume(db, Math.floor(now() / 1000), [
+              { key: `image:device:short:${device}`, window: 600, limit: free ? 20 : 6, code: 'IMAGE_DEVICE_LIMIT' },
+              { key: `image:device:day:${device}`, window: DAY, limit: free ? 80 : 20, code: 'IMAGE_DEVICE_LIMIT' },
+              { key: `image:ip:${ip}`, window: HOUR, limit: free ? Math.min(hourly, 60) : hourly, code: 'IMAGE_SERVICE_LIMIT' },
+            { key: 'image:global:hour', window: HOUR, limit: hourly, code: 'IMAGE_SERVICE_LIMIT' },
+              { key: 'image:global:day', window: DAY, limit: safeLimit(config.MOBILE_IMAGE_DAILY_LIMIT, free ? 400 : 40, 500), code: 'IMAGE_SERVICE_LIMIT' },
+          ]);
+        } });
+        if (image.status === 'pending') {
+          headers.set('Retry-After', String(image.retryAfter));
+          return json(202, image);
+        }
+        const imageUrl = new URL(request.url); imageUrl.pathname = imageUrl.pathname.replace(/recipe-image$/, 'dish-image'); imageUrl.search = `?key=${image.key}`;
+          if (tiger.enabled) {
+            // An optional attribution mirror never owns delivery or blocks a
+            // valid R2 response on failure; its adapter has a 1.2 second bound.
+            await tiger.storeImage(image.key, {
+              id: 'dish', kind: 'dish', name: recipe.title, url: imageUrl.href,
+              mediaType: image.generated ? 'illustration' : 'photo', creator: image.creator || image.provider,
+              ...(image.generated ? { provenance: `AI-generated dish illustration from ${image.provider}; not a photograph.` } : {
+                sourceUrl: image.sourceUrl, license: image.license, licenseUrl: image.licenseUrl,
+              }),
+            });
+          }
+        return json(200, { ...image, url: imageUrl.href });
+      }
       if (action === 'voice-command') {
         let audio;
         try { audio = validateVoiceCommand(body); }
@@ -244,6 +304,7 @@ export function createCloudApi({ config, catalog = [], now = Date.now, fetchImpl
       headers.set('Content-Length', String(audio.byteLength));
       return new Response(audio, { status: 200, headers });
     } catch (error) {
+      if (error instanceof RecipeImageError) error = new CloudError(error.status, error.message, error.retryAfter, error.code);
       if (error instanceof ApiError && error.retryAfter) headers.set('Retry-After', String(error.retryAfter));
       return json(error instanceof ApiError ? error.status : 503, {
         error: error instanceof ApiError ? error.message : 'The cooking service is temporarily unavailable. Please try again shortly.',

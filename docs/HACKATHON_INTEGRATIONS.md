@@ -6,7 +6,7 @@ Checked against the [event's MLH page](https://www.mlh.com/events/communihacks) 
 | --- | --- | --- |
 | Gemini | Creates structured cooking guides and transcribes short voice commands; the app validates guides and uses deterministic command handling. | Connected. |
 | ElevenLabs | Reads instructions, ingredient lists, and command responses aloud. | Connected, with device-voice fallback. |
-| Tiger Data | Could store recent searches and analyze which guides people return to. | Account registered; no database service connected. Current history uses the hosted D1 database. |
+| Tiger Data | Optional shared recipe copy, dish/ingredient photo catalogue, and aggregate cache statistics via an authenticated HTTPS bridge. | Bridge, schema, adapter and tests implemented; no live database or bridge configured. Active cache/history still use D1. |
 | Cloudinary | An optional adapter can optimize allowlisted photographs through its CDN. | Adapter retained but inactive by default. Current web/native screens and enlarged views display bundled images directly; Cloudinary is not an active delivery integration. |
 | Vultr | Could host a PostgreSQL-compatible API for Tiger Data if needed. | Not connected; existing app hosting already works independently. |
 
@@ -26,7 +26,9 @@ The retained adapter uses Cloudinary's [documented remote-fetch API](https://clo
 
 ## Guided cooking and voice
 
-Preparation and cooking use one card and one relevant image at a time. Food names and amounts have separate preparation cards; tools, allergen checks and helper review also have their own cards. Cooking begins with a title card and then short action pages, with measurement help available separately. Gemini requests up to 100 concrete actions, usually 12 words or fewer, while retaining exact measurements, helper roles, safety conditions and timers.
+Preparation uses four pages: a dish cover, ingredients/allergy labels, skills/tools, and helper review. Cooking retains short action pages, with tappable vocabulary and measurement help available separately. Gemini requests up to 100 concrete actions, usually 12 words or fewer, while retaining exact measurements, helper roles, safety conditions and timers. The 54 built-in lessons include shredding, dicing, sautéing, draining, folding mixtures and marked measuring spoons.
+
+Searched dishes now have a Commons-first photo pipeline with license/creator metadata, per-recipe R2 storage and D1 coordination. New photos load independently of recipe text. The optional Gemini image adapter returned HTTP 429 with the team's free-tier key; its image model has no free API tier. Do not claim live Gemini-generated dish images or Cloudflare AI integration. The four bundled ingredient illustrations remain clearly identified.
 
 Public recipe webpage import uses Gemini URL Context and requires confirmed retrieval metadata. It does not import videos or reels. Voice control is a remembered opt-in setting: foreground listening attempts repeat, backgrounding pauses them, and returning resumes them while enabled. Native recording and transcription have gaps; this is not continuous streaming recognition. During narration only a complete wake phrase can interrupt. Turning the setting off stops capture, and voice navigation cannot bypass helper gates or unfinished timers.
 

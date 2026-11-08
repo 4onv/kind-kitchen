@@ -4,9 +4,12 @@ The native app calls `/api/mobile` on the deployed HTTPS site. It needs no lapto
 
 ## Deployment inputs
 
-- D1 binding: `MOBILE_DB`, selected in `.openai/hosting.json`. Apply all generated Drizzle migrations before serving traffic; `0001_polite_storm.sql` adds the durable recipe cache and `0002_overrated_black_queen.sql` adds search history.
+- D1 binding: `MOBILE_DB`, selected in `.openai/hosting.json`. Apply all generated Drizzle migrations before serving traffic; `0001_polite_storm.sql` adds the durable recipe cache, `0002_overrated_black_queen.sql` adds search history, and `0003_sudden_giant_man.sql` coordinates dish-image requests. R2 binding `BUCKET` stores image bytes and attribution.
 - Required server secret: `MOBILE_SESSION_SECRET`, at least 32 cryptographically random bytes encoded as hex or base64. Changing it invalidates sessions. Never put it in Expo public variables.
 - Provider secrets: `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`. Existing model configuration passes through to the shared provider adapters. Provider backups belong in those adapters, not in the mobile app.
+- Dish pictures default to `RECIPE_IMAGE_PROVIDER=commons` (no key). `POST /recipe-image` accepts a full guide, revalidates it, and returns an attributed image descriptor or HTTP 202 while another request is working. `GET /dish-image?key=<64-hex-hash>` only serves already stored images and never generates. Cache hits bypass new-picture quotas; failures have bounded cooldowns. Commons defaults: 20 new requests/device/10 minutes, 80/device/day, 60/IP/hour, 120/global/hour, 400/global/day. Optional `MOBILE_IMAGE_HOURLY_LIMIT` and `MOBILE_IMAGE_DAILY_LIMIT` override the global limits. Free photo lookup still works when paid APIs are disabled.
+- Optional `RECIPE_IMAGE_PROVIDER=gemini` uses the separate image-generation adapter and `GEMINI_IMAGE_MODEL` (default `gemini-3.1-flash-lite-image`), with lower 20/hour and 40/day defaults. The team's free-tier key returned 429; live Gemini image generation is not enabled by changing the model name alone.
+- Optional `TIGER_BRIDGE_URL` and `TIGER_BRIDGE_TOKEN` enable the HTTPS adapter for a [separately hosted Tiger Data bridge](../integrations/tiger-data/README.md). The bridge keeps `TIGER_DATABASE_URL` private. Neither Tiger Data nor its bridge is connected in the current deployment; D1 remains the active shared cache.
 - Optional `MOBILE_ALLOWED_ORIGINS`: exact browser origins, comma-separated. Native requests need no Origin. The site's own origin is permitted.
 - Emergency controls: `MOBILE_API_DISABLED=true` disables the entire cloud API; `MOBILE_PAID_API_DISABLED=true` disables new generation/voice calls while keeping session, connection checks, and cached guides available.
 

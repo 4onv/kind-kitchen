@@ -43,7 +43,7 @@ export function validateCachedRecipe(value) {
   return { recipe: validateRecipePlan({ ...input, glossary, steps }, sources), provider: 'gemini', cached: true, reuse: reuseMetadata(), message: cachedMessage };
 }
 
-export function createRecipeCache({ db, now = Date.now, pause = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
+export function createRecipeCache({ db, externalCache, now = Date.now, pause = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
   const memory = new Map(), pending = new Map();
   const seconds = () => Math.floor(now() / 1000);
   const dbFirst = async (sql, args) => {
@@ -107,6 +107,20 @@ export function createRecipeCache({ db, now = Date.now, pause = ms => new Promis
       }
     }
     try {
+      // Tiger Data is an optional independent shared copy. D1 stays the fastest
+      // first read and owns the lease; only its elected miss asks the bridge.
+      if (externalCache?.enabled) {
+        let shared;
+        try {
+          const stored = await withinDeadline(() => externalCache.lookup(key), 1500, () => Error('External cache timeout'));
+          if (stored) shared = validateCachedRecipe(stored);
+        } catch { /* A bridge outage must not break recipe search. */ }
+        if (shared) {
+          if (db) await dbRun('UPDATE mobile_recipe_cache SET recipe_json = ?1, expires_at = 0, lease_owner = NULL, lease_until = 0 WHERE key = ?2 AND lease_owner = ?3', [JSON.stringify(shared), key, owner]).catch(() => {});
+          remember(key, shared);
+          return shared;
+        }
+      }
       // Paid admission occurs only for the elected request, after every cache.
       const generated = await generate();
       const validated = validateCachedRecipe(generated);
@@ -124,6 +138,9 @@ export function createRecipeCache({ db, now = Date.now, pause = ms => new Promis
         } catch { /* Return the valid guide; a later request can retry storage. */ }
       }
       remember(key, validated);
+      if (externalCache?.enabled) {
+        await withinDeadline(() => externalCache.store(key, validated), 1500, () => Error('External cache timeout')).catch(() => {});
+      }
       return value;
     } finally {
       if (db) await dbRun('UPDATE mobile_recipe_cache SET lease_owner = NULL, lease_until = 0 WHERE key = ?1 AND lease_owner = ?2', [key, owner]).catch(() => {});

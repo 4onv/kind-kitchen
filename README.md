@@ -12,7 +12,7 @@ Expo Go preview access is limited to the project owner and members of its Expo o
 
 - Four starter recipes with 67 small steps, plus Gemini recipe requests that create new guided recipes with preparation cards and plain-language explanations.
 - One action at a time, tappable explanations of cooking words, teaspoons, tablespoons, and cups.
-- Preparation shows one card at a time: the recipe title and image, label/allergen checks, each food name and its amount on separate cards, each tool, and helper review. Cooking shows a title card followed by short instruction cards, with one relevant image per card. Measurement help opens separately.
+- Four preparation pages: dish cover, all ingredients and allergy labels, skills and tools, then helper review. Cooking keeps its short action cards. Underlined cooking words open a lesson without losing the step or timer; 54 built-in lessons cover techniques and measurements.
 - Visual skill lessons explain marked spoons, metric cups, level measurements, liquid marks, and scales. Step-specific skill cards open Learn and return to the same cooking step and timer.
 - Offline skill search in Learn, including related cooking words and explanations from saved recipes.
 - Safety checks before risky actions; knife and hot-oven instructions require a trusted helper acknowledgement.
@@ -41,7 +41,9 @@ Published connected features use the [hosted API](server/CLOUD.md), with signed 
 node --env-file=server/.env server/index.mjs
 ```
 
-The app includes 38 real photographs and four clearly labelled AI-generated ingredient illustrations, created with the user's permission; see [image credits](mobile/PHOTO_CREDITS.md). Images are bundled and displayed directly on web and native screens, including enlarged views, without waiting for an image service. Context matching chooses relevant food or tool references without inventing exact action demonstrations. Code-drawn measurement diagrams are labelled as illustrations, never actual size. The Cloudinary adapter is retained but inactive by default. See [hackathon integrations and offers](docs/HACKATHON_INTEGRATIONS.md).
+Starter recipes and lessons include 38 real photographs and four labelled ingredient illustrations; see [image credits](mobile/PHOTO_CREDITS.md). Searched dishes request a relevant, licensed Wikimedia Commons photograph separately from recipe generation. The server keeps image bytes in R2, metadata and request coordination in D1, and credits with the image. The phone downloads pictures separately for reuse; picture failure never discards the recipe or substitutes an unrelated tool photo. Photographs are dish examples, not proof that their ingredients exactly match the guide. Gemini image generation is an optional server mode that needs paid image access; the current free Gemini key cannot use it. Code-drawn measurement diagrams are labelled as illustrations, never actual size. Cloudinary remains inactive. See [hackathon integrations](docs/HACKATHON_INTEGRATIONS.md).
+
+Tiger Data support is wired through an optional [authenticated HTTPS bridge](integrations/tiger-data/README.md) for shared recipe copies and photo attribution. **It is not connected to a live Tiger database yet.** Missing bridge configuration keeps D1 as the active shared cache.
 
 Provider keys stay on the server. Never commit `.env` files or put provider keys into `EXPO_PUBLIC_*` variables. The app stores its short-lived cloud session in SecureStore. The public demo has conservative usage caps; broad production release still needs device attestation, account controls, and partner usability review.
 

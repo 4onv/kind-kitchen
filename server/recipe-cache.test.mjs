@@ -22,6 +22,31 @@ function fixture(t) {
 }
 const guide = () => getReusableRecipe('taco');
 
+test('Tiger Data shared copy warms D1 without generation and respects full query keys', async t => {
+  const f = fixture(t), copies = new Map(); let lookups = 0, calls = 0;
+  const externalCache = { enabled: true, async lookup(key) { lookups++; return copies.get(key); }, async store(key, value) { copies.set(key, structuredClone(value)); return true; } };
+  const generate = async () => { calls++; return guide(); };
+  await createRecipeCache({ ...f, externalCache }).getOrCreate('cheese pizza', generate);
+  assert.equal(copies.size, 1);
+  f.sqlite.prepare('DELETE FROM mobile_recipe_cache').run();
+  const restored = await createRecipeCache({ ...f, externalCache }).getOrCreate('CHEESE pizza', generate);
+  assert.equal(restored.cached, true); assert.equal(calls, 1); assert.equal(lookups, 2);
+  await createRecipeCache({ ...f, externalCache }).getOrCreate('cheese pizza', generate);
+  assert.equal(lookups, 2, 'D1 hits do not wait on the bridge');
+  await createRecipeCache({ ...f, externalCache }).getOrCreate('pineapple pizza', generate);
+  assert.equal(calls, 2); assert.equal(copies.size, 2);
+});
+
+test('unavailable or malformed Tiger Data content falls back to normal validated generation', async t => {
+  const f = fixture(t); let calls = 0;
+  for (const lookup of [async () => { throw Error('offline'); }, async () => ({ provider: 'gemini', recipe: { title: 'broken' } })]) {
+    const externalCache = { enabled: true, lookup, async store() { throw Error('offline'); } };
+    const result = await createRecipeCache({ ...f, externalCache }).getOrCreate(`fallback ${calls}`, async () => { calls++; return guide(); });
+    assert.ok(result.recipe.steps.length);
+  }
+  assert.equal(calls, 2);
+});
+
 test('wire recipes round-trip through strict validation with stable IDs and isolated data', () => {
   const once = validateCachedRecipe(guide()), twice = validateCachedRecipe(once);
   assert.deepEqual(twice, once);

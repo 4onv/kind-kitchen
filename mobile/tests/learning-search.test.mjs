@@ -18,11 +18,13 @@ test('measurement and draining aliases find the existing offline lessons', () =>
   assert.ok(searchLearningTerms(builtin, 'how do I mix').some(t => t.id === 'stir'));
 });
 
-test('knife and boiling aliases search custom recipe explanations as well', () => {
-  const custom = [lesson('custom-cut', 'Slice', 'Make thin pieces.'), lesson('custom-boil', 'Boil', 'Heat until bubbles rise.')];
-  assert.equal(searchLearningTerms([...builtin, ...custom], 'chopping')[0].id, 'custom-cut');
-  assert.equal(searchLearningTerms([...builtin, ...custom], 'knife')[0].id, 'custom-cut');
-  assert.equal(searchLearningTerms([...builtin, ...custom], 'boiling')[0].id, 'custom-boil');
+test('specific built-in techniques rank first while custom recipe explanations remain searchable', () => {
+  const custom = [lesson('custom-cut', 'Slice', 'Make paper-thin pieces.'), lesson('custom-boil', 'Boil', 'Heat until bubbles rise.')];
+  assert.equal(searchLearningTerms([...builtin, ...custom], 'chopping')[0].id, 'chop');
+  assert.equal(searchLearningTerms([...builtin, ...custom], 'knife')[0].id, 'knife');
+  assert.equal(searchLearningTerms([...builtin, ...custom], 'boiling')[0].id, 'boil');
+  assert.equal(searchLearningTerms([...builtin, ...custom], 'paper thin')[0].id, 'custom-cut');
+  assert.equal(searchLearningTerms([...builtin, ...custom], 'bubbles rise')[0].id, 'custom-boil');
 });
 
 test('searches descriptions and tips before deduplicating similar lesson titles', () => {

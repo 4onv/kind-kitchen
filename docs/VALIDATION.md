@@ -1,4 +1,14 @@
-# Prototype validation — 7 November 2026
+# Prototype validation — 8 November 2026
+
+## Dish photos, concise preparation and vocabulary
+
+- 259 automated tests pass across mobile, API, image adapters/storage, cache and Tiger bridge. TypeScript passes. Tests cover image authentication, bounded bodies, cache leases, retry cooldowns, metadata attribution, exact recipe identity, optional Tiger fallback, technical vocabulary and preparation grouping.
+- Free Commons lookup returned and decoded distinct photos for fries, potato salad and egg fried rice. The actual starter-library title, “Fries from frozen (oven method)”, also returned a finished-fries example in about 1.34 seconds. Initial simple-dish lookups took 0.50–1.17 seconds locally. Photos were visually inspected; these timings are observations, not a latency guarantee or proof of exact ingredient matching.
+- Mocked browser checks at 320px/390px cover pending→ready photos, one JPG download and offline reload without another image request, readable missing-picture/retry state, four preparation pages, all ingredient amounts and allergy labels, skills/tools, helper review and timer gating. Keyboard activation of inline “Stir” opens its lesson and returns to the same running timer and cooking card. No microphone or paid provider calls occurred during browser QA.
+- Tiger Data has a tested schema, deployable HTTPS bridge, optional recipe-cache adapter and image-attribution mirror. A real database and independent bridge host are still unconfigured; no live Tiger write/read has been verified. Devpost must not claim it as a working integration yet.
+- The optional Gemini dish-image adapter returned HTTP 429 with the team's free-tier key. Runtime dish imagery defaults to licensed Commons photos; no Cloudflare AI adapter was activated. These are separate from the four existing bundled ingredient illustrations.
+
+The earlier checks below document previous releases; the four preparation pages above supersede the former individual ingredient/amount cards.
 
 ## Single-picture cards and Settings voice control
 

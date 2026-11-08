@@ -1,9 +1,9 @@
 name: Mobile checks
 on:
   push:
-    paths: ['mobile/**', 'server/**', '.github/workflows/mobile.yml']
+    paths: ['mobile/**', 'server/**', 'integrations/**', 'drizzle/**', '.github/workflows/mobile.yml']
   pull_request:
-    paths: ['mobile/**', 'server/**', '.github/workflows/mobile.yml']
+    paths: ['mobile/**', 'server/**', 'integrations/**', 'drizzle/**', '.github/workflows/mobile.yml']
 permissions:
   contents: read
 jobs:
@@ -23,4 +23,5 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+      - run: node --test ../integrations/tiger-data/*.test.mjs
       - run: npx expo export --platform all --max-workers 2

@@ -1,7 +1,6 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { getRecipePhoto } from "./photoCatalog";
-import { PhotoImage } from "./PhotoViewer";
+import MealArt from "./MealArt";
 import type { Recipe } from "./types";
 
 export type RecipeCardProps = {
@@ -18,7 +17,6 @@ export default function RecipeCard({
   onPress,
   large,
 }: RecipeCardProps) {
-  const photo = getRecipePhoto(recipe.id, recipe.title);
   const allergenLabel = recipe.allergens.length
     ? `Contains: ${recipe.allergens.join(", ")}`
     : "Allergies: check ingredient labels";
@@ -42,12 +40,7 @@ export default function RecipeCard({
         importantForAccessibility="no-hide-descendants"
         aria-hidden
       >
-        <PhotoImage photo={photo} />
-        <View style={styles.photoLabel}>
-          <Text style={styles.photoLabelText}>
-            {photo.id === "bowl" ? "Tool photo" : "Photo example"}
-          </Text>
-        </View>
+        <MealArt recipe={recipe} recipeId={recipe.id} recipeTitle={recipe.title} autoLoad={false} compact />
       </View>
 
       <View style={styles.content}>

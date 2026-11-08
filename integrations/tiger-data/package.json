@@ -1,0 +1,13 @@
+{
+  "name": "kind-kitchen-tiger-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "start": "node start.mjs",
+    "migrate": "node start.mjs --migrate",
+    "test": "node --test bridge.test.mjs ../../server/tiger-data.test.mjs"
+  },
+  "dependencies": { "pg": "8.23.1" }
+}

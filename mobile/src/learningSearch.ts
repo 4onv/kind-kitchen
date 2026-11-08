@@ -1,4 +1,5 @@
 import type { Term } from "./types";
+import { technicalTermAliases } from "./technicalTerms.mjs";
 
 const normalize = (value: string) => value.toLowerCase().normalize("NFKD")
   .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
@@ -35,6 +36,8 @@ export function searchLearningTerms(terms: readonly Term[], query: string): Term
     const title = normalize(term.title), description = normalize(term.description), tip = normalize(term.tip);
     const fields = [title.split(" "), description.split(" "), tip.split(" ")];
     let score = cleaned && title === cleaned ? 30 : 0;
+    const exactAlias = cleaned && technicalTermAliases(term).some(alias => normalize(alias) === cleaned);
+    if (exactAlias) score += 20;
     for (const word of words) {
       const aliases = relatedWords.find(group => group.includes(word) || (word.length >= 3 && group.some(alias => alias.startsWith(word)))) || [];
       const matching = fields.map((field, index) => {
@@ -43,7 +46,7 @@ export function searchLearningTerms(terms: readonly Term[], query: string): Term
         return field.some(token => aliases.includes(token)) ? [6, 2, 1][index] : 0;
       });
       const best = Math.max(...matching);
-      if (!best) return { term, title, score: -1, order };
+      if (!best && !exactAlias) return { term, title, score: -1, order };
       score += best;
     }
     return { term, title, score, order };

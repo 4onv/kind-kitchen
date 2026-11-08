@@ -58,10 +58,10 @@ async function boundedResponse(response, maxBytes) {
   return Buffer.concat(chunks, size);
 }
 
-export function createServices({ catalog, config, fetchImpl = fetch, now = Date.now, generateRecipe = generateRecipePlan }) {
+export function createServices({ catalog, config, fetchImpl = fetch, now = Date.now, generateRecipe = generateRecipePlan, externalCache }) {
   const cache = new Map(); let cacheBytes = 0;
   const speechPending = new Map();
-  const recipeCache = createRecipeCache({ db: config.MOBILE_DB, now });
+  const recipeCache = createRecipeCache({ db: config.MOBILE_DB, now, externalCache });
   return {
     async voiceCommand(input) {
       try { return await transcribeVoiceCommand(input, { config, fetchImpl }); }

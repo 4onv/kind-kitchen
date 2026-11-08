@@ -46,7 +46,7 @@ export default function SkillLesson({ term, onClose, onRead, onStop, onStepChang
       {current.helper && <View style={styles.helper}><Text style={styles.helperText}>With your trusted helper</Text></View>}
       <Text accessibilityRole="header" style={[styles.cardTitle, large && styles.titleLarge]}>{current.title}</Text>
       <Text style={[styles.instruction, large && styles.large]}>{current.instruction}</Text>
-      {current.measurement ? <>
+      {current.photo === false ? null : current.measurement ? <>
         {safeIndex === 0 && <>
           <Pressable accessibilityRole="button" accessibilityLabel={`Look closer at the real ${photo.title.toLowerCase()} and its labels`} onPress={() => setShowPhoto(true)} style={[styles.photo, styles.measurementPhoto]}>
             <PhotoImage photo={photo} contain />
@@ -64,7 +64,7 @@ export default function SkillLesson({ term, onClose, onRead, onStop, onStepChang
         {onRead && <Pressable accessibilityRole="button" accessibilityLabel={speaking ? "Stop reading this card" : "Read this card aloud"} onPress={() => { if (speaking) void onStop?.(); else void onRead(`${current.title}. ${current.instruction}`); }} style={styles.read}>
           <Text style={styles.readText}>{speaking ? "Stop reading" : "Read this card"}</Text>
         </Pressable>}
-        <Pressable accessibilityRole="button" onPress={() => setShowPhoto(true)} style={styles.photoLink}><Text style={styles.photoLinkText}>Look closer ↗</Text></Pressable>
+        {current.photo !== false && <Pressable accessibilityRole="button" onPress={() => setShowPhoto(true)} style={styles.photoLink}><Text style={styles.photoLinkText}>Look closer ↗</Text></Pressable>}
       </View>
     </View>
     <View style={styles.navigation}>

@@ -1,42 +1,48 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { preparationCards, ingredientNameCards } from '../src/preparationCards.ts';
+import { preparationCards } from '../src/preparationCards.ts';
 import { cookingParts, readingParts } from '../src/instructionParts.ts';
 import { parseRecipeCommand } from '../src/recipeCommands.ts';
 
-test('preparation starts with the dish and preserves every amount, food qualifier, tool and allergy', () => {
+test('four preparation pages preserve every amount, food qualifier, tool and allergy', () => {
   const recipes = JSON.parse(readFileSync(new URL('../src/recipes.json', import.meta.url)));
   for (const recipe of recipes) {
     const cards = preparationCards(recipe);
-    assert.equal(cards[0].kind, 'cover');
+    assert.deepEqual(cards.map(card => card.kind), ['cover', 'ingredient', 'tool', 'review']);
     assert.equal(cards[0].text, recipe.title);
     assert.equal(cards.at(-1).kind, 'review');
     assert.equal(new Set(cards.map(card => card.id)).size, cards.length);
     for (const item of recipe.ingredients) {
-      const index = cards.findIndex(card => card.kind === 'ingredient' && card.itemId === item.id);
-      assert.deepEqual(cards.filter(card => card.kind === 'ingredient' && card.itemId === item.id).map(card => card.text), ingredientNameCards(item.name));
-      const amount = cards.find(card => card.kind === 'amount' && card.itemId === item.id);
-      assert.equal(amount.text, `You need ${item.amount}.`);
-      assert.equal(amount.ingredient, item.name);
-      assert.ok(cards.indexOf(amount) > index);
+      assert.ok(cards[1].text.includes(`${item.amount} of ${item.name}.`));
     }
-    for (const tool of recipe.tools) assert.ok(cards.some(card => card.tool === tool));
-    for (const allergen of recipe.allergens) assert.ok(cards.some(card => card.kind === 'allergy' && card.text.includes(allergen)));
-    assert.ok(cards.findIndex(card => card.kind === 'allergy') < cards.findIndex(card => card.kind === 'ingredient'));
+    for (const tool of recipe.tools) assert.ok(cards[2].text.includes(tool));
+    for (const allergen of recipe.allergens) assert.ok(cards[1].text.includes(allergen));
+    assert.ok(cards[1].text.indexOf('Check every ingredient label') < cards[1].text.indexOf(recipe.ingredients[0].name));
   }
 });
 
-test('long preparation qualifications become short checks without losing cooked or ready-to-eat requirements', () => {
-  assert.deepEqual(ingredientNameCards('Canned, fully cooked, ready-to-eat potatoes (drained)'), [
-    'Find Canned potatoes.', 'Use fully cooked canned potatoes.', 'Use ready-to-eat canned potatoes.', 'Use drained canned potatoes.',
-  ]);
-  assert.deepEqual(ingredientNameCards('Canned fully cooked ready-to-eat potatoes (drained), plain and unseasoned'), [
-    'Find Canned potatoes plain and unseasoned.',
-    'Use fully cooked canned potatoes plain and unseasoned.',
-    'Use ready-to-eat canned potatoes plain and unseasoned.',
-    'Use drained canned potatoes plain and unseasoned.',
-  ]);
+test('combined ingredient page retains long qualifications, conditions and exact measures', () => {
+  const recipe = JSON.parse(readFileSync(new URL('../src/recipes.json', import.meta.url)))[0];
+  recipe.ingredients = [
+    { id: 'potato', name: 'Canned fully cooked ready-to-eat potatoes (drained), plain and unseasoned', amount: '300 g' },
+    { id: 'conditional', name: 'Plain yogurt only if your helper has checked the label', amount: '½ cup (125 mL)' },
+  ];
+  const cards = preparationCards(recipe);
+  assert.equal(cards.length, 4);
+  for (const item of recipe.ingredients) assert.ok(cards[1].text.includes(`${item.amount} of ${item.name}.`));
+});
+
+test('skills and tools share one page and an empty allergen list is not called allergen-free', () => {
+  const recipe = JSON.parse(readFileSync(new URL('../src/recipes.json', import.meta.url)))[0];
+  recipe.allergens = [];
+  const cards = preparationCards(recipe, [{ id: 'stir', title: 'Stir' }, { id: 'drain', title: 'Drain' }]);
+  assert.equal(cards.length, 4);
+  assert.ok(cards[2].text.includes('Skills to practise: Stir. Drain.'));
+  assert.ok(cards[2].text.includes('open Learn'));
+  assert.ok(cards[1].text.includes('No allergens are listed'));
+  assert.ok(cards[1].text.includes('Check every ingredient label'));
+  assert.ok(!cards[1].text.includes('allergen-free'));
 });
 
 test('action introduction cards do not delete quantities or split safety conditions', () => {

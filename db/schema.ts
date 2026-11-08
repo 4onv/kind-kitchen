@@ -28,3 +28,14 @@ export const mobileSearchHistory = sqliteTable("mobile_search_history", {
   createdAt: integer("created_at").notNull(),
   expiresAt: integer("expires_at").notNull(),
 }, (table) => [index("mobile_search_history_device_time").on(table.device, table.createdAt), index("mobile_search_history_expiry").on(table.expiresAt)]);
+
+// Generated dish files live in R2; D1 coordinates one generator for each exact recipe.
+export const mobileRecipeImages = sqliteTable("mobile_recipe_images", {
+  key: text("key").primaryKey(),
+  objectKey: text("object_key"),
+  mimeType: text("mime_type"),
+  leaseOwner: text("lease_owner"),
+  leaseUntil: integer("lease_until").notNull().default(0),
+  retryAt: integer("retry_at").notNull().default(0),
+  errorMessage: text("error_message"),
+});

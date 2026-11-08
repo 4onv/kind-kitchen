@@ -37,6 +37,8 @@ import {
 import { useKeepAwake } from "expo-keep-awake";
 import VisualGuide from "./src/VisualGuide";
 import MealArt from "./src/MealArt";
+import { DishImageProvider } from "./src/DishImageProvider";
+import TechnicalInstruction from "./src/TechnicalInstruction";
 import rawRecipes from "./src/recipes.json";
 import rawTerms from "./src/terms.json";
 import type { Recipe, Term } from "./src/types";
@@ -249,12 +251,14 @@ function Kitchen() {
   const parts = cookingParts(current);
   const part = Math.min(instructionPart, Math.max(0, parts.length - 1));
   const partText = parts[part] || current.instruction;
-  const prepCards = preparationCards(recipe);
+  const recipeTerms = [...builtinTerms, ...(recipe.glossary || [])];
+  const recipeSkills = [...new Map(recipe.steps.flatMap(s => getStepSkills(s, recipeTerms)).map(t => [t.id, t])).values()];
+  const prepCards = preparationCards(recipe, recipeSkills);
   const prepIndex = Math.min(preparationCard, prepCards.length - 1);
   const safetyCards = current.safety ? [current.safety.title, ...readingParts(current.safety.message)] : [];
   const safetyIndex = Math.min(safetyPart, Math.max(0, safetyCards.length - 1));
   const safetyText = safetyCards[safetyIndex] || "";
-  const stepSkills = getStepSkills(current, [...builtinTerms, ...(recipe.glossary || [])]);
+  const stepSkills = getStepSkills(current, recipeTerms);
   const voiceInput = useRecipeVoiceInput({
     desiredEnabled: loaded && voiceControl,
     scopeKey: [screen, selected, step, part, prepIndex, safetyIndex, term?.id || "", learnOverlay, lesson, showCredits, stepHelp, voiceSettingsOpen].join(":"),
@@ -941,6 +945,7 @@ function Kitchen() {
     )
     .sort((a, b) => (ranked ? ranked.indexOf(a.id) - ranked.indexOf(b.id) : 0));
   return (
+    <DishImageProvider getConnection={ensureConnection} base={SERVICE_BASE}>
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
       <StatusBar style="dark" />
       <KeyboardAvoidingView
@@ -1156,6 +1161,7 @@ function Kitchen() {
           )}
           {screen === "detail" && (
             <RecipeOverview key={recipe.id} recipe={recipe} ready={ready}
+              skills={recipeSkills} onSkill={setTerm} onLearn={() => { stopVoice(); setLearnOverlay(true); }}
               card={prepIndex} onCardChange={index => { setPreparationCard(index); if (voice || voiceInput.active) readAfterCardChange(prepCards[index].text); }}
               onToggle={id => setReady(items => items.includes(id) ? items.filter(item => item !== id) : [...items, id])}
               helperChecked={helperChecked} onHelper={() => setHelperChecked(!helperChecked)}
@@ -1202,9 +1208,7 @@ function Kitchen() {
                 <View style={styles.gate}>
                   <View style={styles.safetyBadge}><Text style={styles.safetyBadgeText}>PAUSE · CHECK TOGETHER</Text></View>
                   <VisualGuide caption={false} kind={current.visual} recipeId={recipe.id} recipeTitle={recipe.title} title={current.title} instruction={current.instruction} size={Math.min(240, windowWidth - 128)} />
-                  <Text style={[styles.instruction, large && { fontSize: 30 }]}>
-                    {safetyText}
-                  </Text>
+                  <TechnicalInstruction text={safetyText} terms={recipeTerms} onSelect={value => { stopVoice(); setTerm(value); }} style={[styles.instruction, large && { fontSize: 30 }]} />
                   <ReadButton
                     speaking={speaking}
                     onRead={narrate}
@@ -1271,7 +1275,7 @@ function Kitchen() {
                       onClose={() => setLesson(false)}
                     />
                   </View>
-                  <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.instruction, large && { fontSize: 31 }]}>{partText}</Text>
+                  <TechnicalInstruction text={partText} terms={recipeTerms} onSelect={value => { stopVoice(); setTerm(value); }} accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.instruction, large && { fontSize: 31 }]} />
                   {parts.length > 1 && <Text style={styles.small}>Card {part + 1} of {parts.length}</Text>}
                   {part > 0 && <Pressable accessibilityRole="button" style={styles.back} onPress={() => { stopVoice(); setInstructionPart(part - 1); }}><Text style={styles.readText}>← Read the previous part</Text></Pressable>}
                   <ReadButton
@@ -1369,7 +1373,7 @@ function Kitchen() {
           )}
           {screen === "done" && (
             <View style={styles.done}>
-              <View style={[styles.detailArt, { overflow: "hidden" }]}><MealArt recipeId={recipe.id} recipeTitle={recipe.title} /></View>
+              <View style={[styles.detailArt, { overflow: "hidden" }]}><MealArt recipe={recipe} recipeId={recipe.id} recipeTitle={recipe.title} /></View>
               <Text style={styles.eyebrow}>LOOK WHAT YOU MADE</Text>
               <Text style={styles.title}>
                 You made it.
@@ -1614,6 +1618,7 @@ function Kitchen() {
         </Modal>
       </KeyboardAvoidingView>
     </SafeAreaView>
+    </DishImageProvider>
   );
 }
 

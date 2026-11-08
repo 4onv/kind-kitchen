@@ -1,7 +1,8 @@
 import type { Step, Term, Visual } from "./types";
+import { technicalTermSegments } from "./technicalTerms.mjs";
 
 export type MeasurementKind = "tablespoon" | "teaspoon" | "half-teaspoon" | "quarter-teaspoon" | "cup" | "half-cup" | "level-spoon" | "liquid" | "mass" | "scale";
-export type SkillCard = { title: string; instruction: string; visual: Visual; measurement?: MeasurementKind; helper?: boolean };
+export type SkillCard = { title: string; instruction: string; visual: Visual; measurement?: MeasurementKind; helper?: boolean; photo?: false };
 const words = (value: string) => value.toLowerCase().replace(/[½]/g, " 1/2 ").replace(/[¼]/g, " 1/4 ").replace(/[–—-]/g, " ").replace(/\s+/g, " ").trim();
 
 /** Metric measures used by this app, not a claim about every country's cup/spoon. */
@@ -50,7 +51,7 @@ const inferredSkills: Array<[string, RegExp]> = [
   ["tare-scale", /\b(?:tare|scale|scales)\b/], ["drain", /\b(?:drain|draining|strain|straining)\b/],
   ["colander", /\b(?:colander|strainer)\b/], ["rinse", /\b(?:rinse|rinsing)\b/],
   ["mash", /\b(?:mash|mashing)\b/], ["stir", /\b(?:stir|stirring|mix|mixing)\b/],
-  ["spread", /\b(?:spread|spreading)\b/], ["fold", /\b(?:fold|folding)\b/],
+  ["spread", /\b(?:spread|spreading)\b/], ["fold", /\bfold(?:ing)?\b.*\b(?:wrap|tortilla)\b/],
   ["preheat", /\b(?:preheat|preheating)\b/], ["oven-mitt", /\boven mitts?\b/],
 ];
 
@@ -65,6 +66,7 @@ export function getStepSkills(step: Step, availableTerms: readonly Term[]): Term
   for (const id of step.terms || []) add(byId.get(id), true);
   const text = words(`${step.title} ${step.instruction}`);
   for (const [id, pattern] of inferredSkills) if (pattern.test(text)) add(byId.get(id));
+  for (const segment of technicalTermSegments(`${step.title} ${step.instruction}`, availableTerms)) add(segment.term);
   // Generated glossary IDs may be namespaced; preserve that ID instead of inventing one.
   const builtinIds = new Set(inferredSkills.map(([id]) => id));
   for (const term of availableTerms) {
@@ -124,7 +126,23 @@ export function getSkillCards(term: Term): SkillCard[] {
     colander: [card("Look for the holes", "A colander is a bowl with small holes in it.", "rinse"), card("Give water a way out", "Place the colander in the sink before draining cool food.", "rinse")],
     preheat: [card("Your helper operates the oven", "Ask your trusted helper to set the oven temperature written in the recipe.", "heat", undefined, true), card("Wait for the signal", "Your helper checks when the oven reaches that temperature.", "heat", undefined, true)],
     "oven-mitt": [card("Check the mitts", "Your helper checks that the oven mitts are dry and undamaged.", "heat", undefined, true), card("Let your helper handle heat", "Your trusted helper wears the mitts to move hot cookware.", "heat", undefined, true)],
+    "fold-mixture": [card("Move gently", "Use a spoon to reach the bottom of a cool mixture.", "mix"), card("Lift a little food", "Lift some mixture from the bottom over the top.", "mix"), card("Follow your recipe", "Repeat the gentle movement as your recipe describes.", "mix")],
+    peel: [card("Remove the skin", "Peeling means taking the outside skin off food.", "gather"), card("For a banana", "Pull the soft skin down with your fingers.", "gather"), card("Sharp tools need your helper", "Ask your helper to use any peeler or knife.", "cut", undefined, true)],
   };
   if (common[term.id]) return common[term.id];
+  const sharpSkills = new Set(["shred", "dice", "mince", "chop", "slice", "grate", "grater", "peeler", "knife", "cutting-board"]);
+  const heatSkills = new Set(["saute", "simmer", "boil", "bake", "roast", "broil", "steam", "thermometer", "frying-pan", "saucepan"]);
+  if (sharpSkills.has(term.id) || heatSkills.has(term.id)) {
+    const missingReference = ["grate", "grater", "peeler", "steam"].includes(term.id);
+    return [
+      { ...card("What this means", term.description, term.visual, undefined, true), ...(missingReference ? { photo: false as const } : {}) },
+      { ...card("With your helper", term.tip, term.visual, undefined, true), ...(missingReference ? { photo: false as const } : {}) },
+      card("Keep your space clear", "Keep your hands away while your helper works.", term.visual, undefined, true),
+    ].map(item => missingReference ? { ...item, photo: false as const } : item);
+  }
+  if (["whisk", "blend", "knead", "spatula", "airtight", "ready-to-eat", "thaw", "perishable"].includes(term.id)) return [
+    { ...card(term.title, term.description, term.visual), photo: false },
+    { ...card("Before you try it", term.tip, term.visual, undefined, term.id === "blend"), photo: false },
+  ];
   return [card(term.title, term.description, term.visual), ...(term.tip ? [card("A useful tip", term.tip, term.visual)] : [])];
 }
