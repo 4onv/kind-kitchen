@@ -7,7 +7,7 @@ Checked against the [event's MLH page](https://www.mlh.com/events/communihacks) 
 | Gemini | Creates structured cooking guides and transcribes short voice commands; the app validates guides and uses deterministic command handling. | Connected. |
 | ElevenLabs | Reads instructions, ingredient lists, and command responses aloud. | Connected, with device-voice fallback. |
 | Tiger Data | Optional shared recipe copy, dish/ingredient photo catalogue, and aggregate cache statistics via an authenticated HTTPS bridge. | Bridge, schema, adapter and tests implemented; no live database or bridge configured. Active cache/history still use D1. |
-| Cloudinary | An optional adapter can optimize allowlisted photographs through its CDN. | Adapter retained but inactive by default. Current web/native screens and enlarged views display bundled images directly; Cloudinary is not an active delivery integration. |
+| Cloudinary | Optimizes the 38 allowlisted reference photographs through its CDN, with automatic format, quality and bounded resizing. | Enabled in web/native photo views. The bundled image is visible immediately and remains available on error or timeout; live delivery verified with the team's cloud. |
 | Vultr | Could host a PostgreSQL-compatible API for Tiger Data if needed. | Not connected; existing app hosting already works independently. |
 
 ## Offers relevant to this team
@@ -18,11 +18,11 @@ Checked against the [event's MLH page](https://www.mlh.com/events/communihacks) 
 
 The event includes Gemini, ElevenLabs, Tiger Data, Vultr, and Cloudinary prize categories. Adding an unrelated dependency just to list a sponsor is not a useful product integration. The current deployment does not use Tiger Data yet.
 
-## Images and optional Cloudinary delivery
+## Images and Cloudinary delivery
 
-Current screens use 38 bundled real photographs and four clearly labelled AI-generated ingredient illustrations created with the user's permission. Images display directly on web and native platforms, including enlarged views, without waiting for Cloudinary. Source credits, licence links and accessible descriptions remain available; generated illustrations have separate provenance and are not presented as photographs or actual cooking demonstrations.
+Current screens use 38 bundled real photographs and four clearly labelled AI-generated ingredient illustrations created with the user's permission. The bundled image displays immediately on web and native platforms. For the photographs, a successfully decoded Cloudinary copy then appears in the same place; error or a two-second timeout keeps the bundled copy visible. The four illustrations stay bundled. Source credits, licence links and accessible descriptions remain available; generated illustrations have separate provenance and are not presented as photographs or actual cooking demonstrations.
 
-The retained adapter uses Cloudinary's [documented remote-fetch API](https://cloudinary.com/documentation/fetch_remote_images) with a fixed allowlist of publicly hosted Kind Kitchen photographs, never arbitrary user-supplied image URLs. An earlier adapter check reduced a pizza photo from 167,948 bytes to 45,304 bytes at 640px with a JPEG response; that result describes the optional adapter, not current default delivery. Only resizing, compression and format negotiation are configured. Re-enabling it would need a deliberate code change and delivery checks before claiming an active sponsor integration.
+The active adapter uses Cloudinary's [documented remote-fetch API](https://cloudinary.com/documentation/fetch_remote_images) with a fixed allowlist of publicly hosted Kind Kitchen photographs, never arbitrary user-supplied image URLs. [Automatic quality and format selection](https://cloudinary.com/documentation/image_optimization) use `f_auto,q_auto`; `c_limit,w_640` or `w_1280` preserves the complete image without upscaling. The rendered width and screen density choose the size, with 1280 pixels used for enlarged views. A live check on 8 November 2026 returned HTTP 200 for the source pizza JPEG (167,948 bytes), a 640-pixel WebP (39,676 bytes), and a 1280-pixel JPEG (98,746 bytes). Only resizing, compression and format negotiation are configured. This CDN path covers reference photographs; searched dish photographs continue through Commons/R2.
 
 ## Guided cooking and voice
 

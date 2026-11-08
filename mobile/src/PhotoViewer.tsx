@@ -1,9 +1,10 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Alert,
   Image,
   Linking,
   Modal,
+  PixelRatio,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,14 +14,47 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { KitchenPhoto } from "./photoCatalog";
+import { cloudPhotoUrl, cloudPhotoWidth, CLOUD_PHOTO_TIMEOUT_MS } from "./cloudPhoto";
 
-export function PhotoImage({ photo, contain = false }: {
+export function PhotoImage({ photo, contain = false, enlarged = false }: {
   photo: KitchenPhoto;
   contain?: boolean;
   enlarged?: boolean;
 }) {
-  // Every reference is bundled. No remote request or blank loading period is needed.
-  return <BundledImage key={photo.id} photo={photo} contain={contain} />;
+  return <PhotoWithCdn key={photo.id} photo={photo} contain={contain} enlarged={enlarged} />;
+}
+
+function PhotoWithCdn({ photo, contain, enlarged }: { photo: KitchenPhoto; contain: boolean; enlarged: boolean }) {
+  const [width, setWidth] = useState<number | null>(null);
+  const uri = width === null ? null : cloudPhotoUrl(photo.id, cloudPhotoWidth(width, PixelRatio.get(), enlarged));
+  return (
+    <View style={styles.image} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
+      {/* Always keep the bundled image visible while a CDN request is pending. */}
+      <BundledImage photo={photo} contain={contain} />
+      {uri && <CdnImage key={uri} uri={uri} contain={contain} />}
+    </View>
+  );
+}
+
+function CdnImage({ uri, contain }: { uri: string; contain: boolean }) {
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  useEffect(() => {
+    const timer = setTimeout(() => setStatus(current => current === "loading" ? "failed" : current), CLOUD_PHOTO_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  if (status === "failed") return null;
+  return <Image
+    source={{ uri, cache: "force-cache" }}
+    style={[styles.image, styles.overlay, { opacity: status === "ready" ? 1 : 0 }]}
+    resizeMode={contain ? "contain" : "cover"}
+    fadeDuration={0}
+    pointerEvents="none"
+    accessible={false}
+    accessibilityElementsHidden
+    importantForAccessibility="no-hide-descendants"
+    onLoad={() => setStatus(current => current === "loading" ? "ready" : current)}
+    onError={() => setStatus("failed")}
+  />;
 }
 
 function BundledImage({ photo, contain }: { photo: KitchenPhoto; contain: boolean }) {

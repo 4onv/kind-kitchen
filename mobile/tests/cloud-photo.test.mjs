@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import vm from 'node:vm';
 import ts from 'typescript';
-import { cloudPhotoAssets, cloudPhotoUrl, CLOUD_PHOTO_TIMEOUT_MS } from '../src/cloudPhoto.ts';
+import { cloudPhotoAssets, cloudPhotoUrl, cloudPhotoWidth, CLOUD_PHOTO_TIMEOUT_MS } from '../src/cloudPhoto.ts';
 
 const catalog = {};
 const catalogUrl = new URL('../src/photoCatalog.ts', import.meta.url);
@@ -25,7 +25,10 @@ test('Cloudinary mappings name the exact bundled photo present in the public ass
     const exportedHash = filename.split('.').at(-2);
     assert.equal(createHash('md5').update(bundled).digest('hex'), exportedHash, photo.id + ' must remain the same credited photograph');
   }
-  assert.equal(cloudPhotoUrl('chickpeas'), null, 'the new photo has no public asset export and must use its bundled copy');
+  assert.equal(Object.keys(cloudPhotoAssets).length, photos.length);
+  for (const image of Object.values(catalog.photos).filter(image => image.kind === 'illustration')) {
+    assert.equal(cloudPhotoUrl(image.id), null, 'generated illustrations stay bundled and cannot be relabelled as CDN photographs');
+  }
 });
 
 test('photo delivery fixes the cloud/source hosts and only allows bounded non-generative transforms', () => {
@@ -42,4 +45,17 @@ test('photo delivery fixes the cloud/source hosts and only allows bounded non-ge
   }
   for (const id of ['__proto__', 'constructor', 'unknown', 'https://example.com/photo.jpg', '../pizza']) assert.equal(cloudPhotoUrl(id), null);
   assert(CLOUD_PHOTO_TIMEOUT_MS > 0 && CLOUD_PHOTO_TIMEOUT_MS <= 2000);
+});
+
+test('CDN dimensions account for rendered width and screen density without unbounded variants', () => {
+  assert.equal(cloudPhotoWidth(180, 3), 640, 'small thumbnails avoid enlarged downloads');
+  assert.equal(cloudPhotoWidth(320, 2), 640);
+  assert.equal(cloudPhotoWidth(320, 3), 1280, 'high-density phone photos retain detail');
+  assert.equal(cloudPhotoWidth(390, 1), 640);
+  assert.equal(cloudPhotoWidth(180, 1, true), 1280, 'the explicit enlarged view gets the larger reference');
+  for (const width of [0, -50, NaN, Infinity, 100000]) {
+    for (const density of [0, -1, NaN, Infinity, 1, 3, 100000]) {
+      assert([640, 1280].includes(cloudPhotoWidth(width, density)));
+    }
+  }
 });

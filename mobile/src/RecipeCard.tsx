@@ -97,21 +97,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#DFEDF8",
   },
   largePhotograph: { width: "100%", height: 112 },
-  photoLabel: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingVertical: 5,
-    paddingHorizontal: 4,
-    backgroundColor: "#243D56ED",
-  },
-  photoLabelText: {
-    color: "#FFFFFF",
-    fontSize: 11,
-    lineHeight: 15,
-    textAlign: "center",
-  },
   content: { flex: 1, minWidth: 0, alignSelf: "stretch" },
   labels: {
     flexDirection: "row",

@@ -24,17 +24,16 @@ export default function MealArt({
   const photo = getRecipePhoto(recipeId, recipeTitle);
   if (recipe?.origin === "gemini") return <View style={styles.frame}>
     {picture?.state === "ready" && picture.uri ? <>
-      <Image source={{ uri: picture.uri }} style={StyleSheet.absoluteFill} resizeMode="contain" accessibilityLabel={`${recipe.title}. ${picture.image?.generated ? "AI-generated illustration" : "Example dish photograph"}.`} />
+      <Image source={{ uri: picture.uri }} style={StyleSheet.absoluteFill} resizeMode={compact ? "cover" : "contain"} accessibilityLabel={`${recipe.title}. ${picture.image?.generated ? "AI-generated illustration" : "Example dish photograph"}.`} />
       {!compact && <View style={styles.caption}>
         <Text style={styles.captionText}>{picture.image?.generated ? "AI-generated example" : "Dish photo example · ingredients may differ"}</Text>
         {picture.image?.sourceUrl && <Pressable accessibilityRole="link" accessibilityLabel={`Photo credit: ${picture.image.creator}. ${picture.image.license}. Open source.`} onPress={() => void Linking.openURL(picture.image!.sourceUrl!).catch(() => {})}>
           <Text style={styles.credit}>{picture.image.creator} · {picture.image.license} ↗</Text>
         </Pressable>}
       </View>}
-      {compact && !picture.image?.generated && <View style={styles.caption}><Text numberOfLines={2} style={styles.compactCredit}>{picture.image?.creator} · {picture.image?.license}</Text></View>}
-    </> : <View style={styles.placeholder}>
-      {picture?.state === "loading" ? <><ActivityIndicator color="#315E83" /><Text style={styles.message}>Finding a dish picture…</Text></> : <>
-        <Text style={styles.message}>{compact ? "Dish picture" : picture?.message || "A picture of this dish will appear here."}</Text>
+    </> : <View style={[styles.placeholder, compact && styles.compactPlaceholder]}>
+      {picture?.state === "loading" ? <><ActivityIndicator color="#315E83" accessibilityLabel="Finding a dish picture" />{!compact && <Text style={styles.message}>Finding a dish picture…</Text>}</> : <>
+        <Text style={compact ? styles.compactMessage : styles.message}>{compact ? "No picture yet" : picture?.message || "A picture of this dish will appear here."}</Text>
         {!compact && picture?.state === "error" && <Pressable accessibilityRole="button" style={styles.retry} onPress={retry}><Text style={styles.retryText}>Try picture again</Text></Pressable>}
       </>}
     </View>}
@@ -42,9 +41,9 @@ export default function MealArt({
   return (
     <View style={styles.frame}>
       <PhotoImage photo={photo} />
-      <View style={styles.caption}>
+      {!compact && <View style={styles.caption}>
         <Text style={styles.captionText}>{photo.caption}</Text>
-      </View>
+      </View>}
     </View>
   );
 }
@@ -54,7 +53,8 @@ const styles = StyleSheet.create({
   retry: { minHeight: 48, justifyContent: "center", backgroundColor: "#FFFFFF", paddingHorizontal: 18, paddingVertical: 10, borderRadius: 18 },
   retryText: { color: "#315E83", fontWeight: "700", fontSize: 16 },
   credit: { color: "#FFFFFF", textDecorationLine: "underline", fontSize: 11, lineHeight: 17, paddingVertical: 4 },
-  compactCredit: { color: "#FFFFFF", fontSize: 9, lineHeight: 12 },
+  compactPlaceholder: { padding: 8, gap: 0 },
+  compactMessage: { color: "#536C80", fontSize: 12, lineHeight: 18, textAlign: "center" },
   frame: {
     width: "100%",
     height: "100%",

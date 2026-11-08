@@ -36,11 +36,20 @@ export const cloudPhotoAssets: Readonly<Record<string, string>> = Object.freeze(
   "fork": "fork.2a18563c25d1eb26c3c9106414c6bd52.jpg",
   "scale": "kitchen-scale.d67619386e778a32a1a704991397a7ee.jpg",
   "carrot": "grated-carrot.3ddd099d7d3cab1feaead95a5f39a25d.jpg",
-  "cheese": "grated-cheese.27b1ca6ae3ffd3091f4e9ddecfa4caf8.jpg"
+  "cheese": "grated-cheese.27b1ca6ae3ffd3091f4e9ddecfa4caf8.jpg",
+  "chickpeas": "chickpeas.2ffa59055056ddcb9e9fae42095e5ac0.jpg"
 });
 
 export const CLOUD_PHOTO_TIMEOUT_MS = 2000;
 const PHOTO_ORIGIN = "https://kind-kitchen-communihacks.xuechuifengxiaoxiami.chatgpt.site/assets/assets/photos/";
+
+/** Two cacheable sizes cover cards and enlarged/high-density views without upscaling. */
+export function cloudPhotoWidth(layoutWidth: number, pixelRatio: number, enlarged = false): 640 | 1280 {
+  if (enlarged) return 1280;
+  const width = Number.isFinite(layoutWidth) && layoutWidth > 0 ? layoutWidth : 320;
+  const density = Number.isFinite(pixelRatio) && pixelRatio > 0 ? Math.min(pixelRatio, 4) : 1;
+  return width * density > 640 ? 1280 : 640;
+}
 
 /** Only our known real photographs can be fetched; no user URLs or image generation. */
 export function cloudPhotoUrl(photoId: string, width: number = 640): string | null {
