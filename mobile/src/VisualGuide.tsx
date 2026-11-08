@@ -13,6 +13,7 @@ export default function VisualGuide({
   title,
   instruction,
   recipeTitle,
+  thumbnail: thumbnailProp,
 }: {
   kind: Visual;
   size?: number;
@@ -22,16 +23,17 @@ export default function VisualGuide({
   title?: string;
   instruction?: string;
   recipeTitle?: string;
+  thumbnail?: boolean;
 }) {
   const photo = getGuidePhoto(kind, recipeId, { title, instruction, recipeTitle });
   const width = Number.isFinite(size) ? Math.max(80, size) : 280;
-  const thumbnail = width <= 120;
+  const thumbnail = thumbnailProp ?? width <= 120;
   return (
     <View style={[styles.frame, { width }]}>
       <View style={[styles.image, { height: width * 0.75 }]}>
         <PhotoImage photo={photo} contain />
       </View>
-      {!thumbnail && <Text style={styles.caption}>{photo.caption}</Text>}
+      {!thumbnail && <Text style={styles.caption}>{photo.title} · photo reference</Text>}
       <PhotoViewer photo={photo} visible={expanded} onClose={onClose} />
     </View>
   );

@@ -12,6 +12,8 @@ Expo Go preview access is limited to the project owner and members of its Expo o
 
 - Four starter recipes with 67 small steps, plus Gemini recipe requests that create new guided recipes with ingredient checklists and plain-language explanations.
 - One action at a time, tappable explanations of cooking words, teaspoons, tablespoons, and cups.
+- Picture checklists split preparation into Ingredients, Tools, and Ready. Cooking screens page independent sentences without separating safety conditions; read-aloud and voice replies remain optional.
+- Visual skill lessons explain marked spoons, metric cups, level measurements, liquid marks, and scales. Step-specific skill cards open Learn and return to the same cooking step and timer.
 - Offline skill search in Learn, including related cooking words and explanations from saved recipes.
 - Safety checks before risky actions; knife and hot-oven instructions require a trusted helper acknowledgement.
 - Read-aloud guidance, slower voice, larger instructions, screen-reader labels, and Reduced Motion support.
@@ -39,7 +41,7 @@ Published connected features use the [hosted API](server/CLOUD.md), with signed 
 node --env-file=server/.env server/index.mjs
 ```
 
-Recipe photos and tool references are real photographs; see [photo credits](mobile/PHOTO_CREDITS.md). Cloudinary optimizes web photos and enlarged views, with bundled fallback copies. Native recipe cards remain local for immediate offline access. AI-generated imagery is not used. See [hackathon integrations and offers](docs/HACKATHON_INTEGRATIONS.md).
+The app includes 37 real photographs; see [photo credits](mobile/PHOTO_CREDITS.md). Context matching chooses relevant food or tool references without inventing exact action demonstrations. Accurate code-drawn measurement diagrams are labelled as illustrations, never actual size. Cloudinary optimizes web photos and enlarged views, with bundled fallback copies. Native recipe cards remain local for immediate offline access. AI-generated imagery is not used. See [hackathon integrations and offers](docs/HACKATHON_INTEGRATIONS.md).
 
 Provider keys stay on the server. Never commit `.env` files or put provider keys into `EXPO_PUBLIC_*` variables. The app stores its short-lived cloud session in SecureStore. The public demo has conservative usage caps; broad production release still needs device attestation, account controls, and partner usability review.
 

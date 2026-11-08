@@ -546,6 +546,19 @@ test("one correction repairs an invalid guide, uses the remaining budget, and ca
   assert.match(repair, /OWN safety object/);
   assert.match(repair, /identical timer in seconds/);
   assert.match(repair, /exact ingredient quantity/);
+  assert.equal(requests[1].systemInstruction.parts[0].text, requests[0].systemInstruction.parts[0].text);
+  const policy = requests[1].systemInstruction.parts[0].text;
+  assert.match(policy, /first FIVE steps/);
+  assert.match(policy, /74°C.*165°F/);
+  assert.match(policy, /deep-frying/);
+  assert.match(policy, /Each step|Every step/);
+  assert.match(policy, /8-20 words/);
+  assert.match(policy, /Never shorten by removing a safety check or needed detail/);
+  assert.ok(repair.indexOf("\nSpecific validation failure:") < 1400, "Repair reminders must not duplicate the whole system policy.");
+  const opening = "\nBEGIN_RECIPE_DATA\n", closing = "\nEND_RECIPE_DATA";
+  const draftStart = repair.indexOf(opening) + opening.length;
+  assert.ok(draftStart >= opening.length && repair.endsWith(closing));
+  assert.deepEqual(JSON.parse(repair.slice(draftStart, -closing.length)), { request: "banana yogurt", draft: { status: "ready", reason: "", recipe: bad } });
   assert.ok(
     repair.includes(
       JSON.stringify({

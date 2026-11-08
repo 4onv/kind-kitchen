@@ -77,6 +77,55 @@
     "tip": "Use a measuring cup with millilitre marks, not a drinking cup. Put it on a flat surface and read the mark at eye level. The drawing is not actual size."
   },
   {
+    "id": "half-teaspoon",
+    "title": "Half a teaspoon",
+    "description": "Half a teaspoon is written ½ tsp or 1/2 tsp. It holds 2.5 mL.",
+    "visual": "measure",
+    "tip": "Fill the whole spoon marked ½ tsp. Do not guess by half-filling a larger spoon."
+  },
+  {
+    "id": "quarter-teaspoon",
+    "title": "Quarter of a teaspoon",
+    "description": "A quarter of a teaspoon is written ¼ tsp or 1/4 tsp. It holds 1.25 mL.",
+    "visual": "measure",
+    "tip": "Choose the measuring spoon marked ¼ tsp. Four of these hold the same amount as one 5 mL teaspoon."
+  },
+  {
+    "id": "half-cup",
+    "title": "Half a metric cup",
+    "description": "For these recipes, half a metric cup is 125 mL. Two halves make one 250 mL metric cup.",
+    "visual": "cup",
+    "tip": "Find the 125 mL mark on your measuring cup. Cup sizes vary, so check the mL number."
+  },
+  {
+    "id": "level-spoon",
+    "title": "Level a measuring spoon",
+    "description": "Level means flat across the spoon's top edge, with no pile of dry ingredient above it.",
+    "visual": "measure",
+    "tip": "Slide the flat edge of a clean spatula across a filled measuring spoon. Do not press the ingredient down unless your recipe says to."
+  },
+  {
+    "id": "measure-liquid",
+    "title": "Measure a liquid",
+    "description": "Use the millilitre marks on a measuring jug to measure a cool liquid, such as water. Millilitre is shortened to mL.",
+    "visual": "cup",
+    "tip": "Set the jug on a flat counter. Pour a cool liquid slowly toward the mark in your recipe, then check it at eye level."
+  },
+  {
+    "id": "grams-and-ml",
+    "title": "Grams and millilitres",
+    "description": "Grams, written g, measure weight on a kitchen scale. Millilitres, written mL, measure volume: how much space something takes up.",
+    "visual": "measure",
+    "tip": "Do not swap g for mL. Equal volumes of different ingredients can have different weights. Keep the unit written in your recipe."
+  },
+  {
+    "id": "tare-scale",
+    "title": "Zero a kitchen scale",
+    "description": "Tare means reset the scale to zero with an empty bowl on it, so only the added food is weighed.",
+    "visual": "gather",
+    "tip": "Choose g for grams, put the empty bowl on the scale, then press TARE or ZERO. The display should show 0 g."
+  },
+  {
     "id": "colander",
     "title": "Colander",
     "description": "A bowl with holes. Water passes through the holes while the food stays inside.",

@@ -9,7 +9,7 @@ const exports = {};
 vm.runInNewContext(ts.transpileModule(readFileSync(catalogUrl, "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText, { exports, require: (path) => path });
-const { photos, getGuidePhoto, getRecipePhoto } = exports;
+const { photos, getGuidePhoto, getRecipePhoto, getIngredientPhoto, getToolPhoto } = exports;
 
 test("all photo choices are bundled JPEGs with source and license attribution", () => {
   for (const photo of Object.values(photos)) {
@@ -24,7 +24,7 @@ test("all photo choices are bundled JPEGs with source and license attribution", 
 
 test("cup measurements do not show tablespoons and measured transfers can show their pan", () => {
   assert.equal(getGuidePhoto("measure", "generated", { title: "Measure sauce", instruction: "Measure 1/2 metric cup (125 mL) of sauce." }).id, "cup");
-  assert.equal(getGuidePhoto("measure", "generated", { title: "Measure oil", instruction: "Measure 1 tablespoon (15 mL) of oil." }).id, "spoons");
+  assert.equal(getGuidePhoto("measure", "generated", { title: "Measure oil", instruction: "Measure 1 tablespoon (15 mL) of oil." }).id, "measuringPair");
   assert.equal(getGuidePhoto("measure", "generated", { title: "Add sauce", instruction: "Your helper pours the measured sauce into the hot skillet." }).id, "pan");
 });
 
@@ -47,5 +47,51 @@ test("meal examples match their named families without assigning meat photos to 
   assert.equal(getRecipePhoto("generated", "Simple Tomato Pasta").id, "pasta");
   for (const title of ["Vegetarian bean tacos", "Kung Pao tofu", "Creamy chicken pasta", "Surprise salad"]) {
     assert.equal(getRecipePhoto("generated", title).id, "bowl", title);
+  }
+});
+
+
+test("banana yogurt steps use the actual foods, with distinct peel, measure, add and mix references", () => {
+  assert.equal(getRecipePhoto("banana-yogurt-bowl").id, "bananaYogurt");
+  assert.equal(getRecipePhoto("generated", "Easy banana yoghurt bowl").id, "bananaYogurt");
+  const context = { recipeTitle: "Banana yogurt bowl" };
+  assert.equal(getGuidePhoto("gather", "generated", { ...context, title: "Peel the banana", instruction: "Pull the peel away from the banana." }).id, "bananaPeeled");
+  assert.equal(getGuidePhoto("gather", "generated", { ...context, title: "Put banana pieces in the bowl", instruction: "Break the banana into small pieces." }).id, "bananaPeeled");
+  assert.equal(getGuidePhoto("cup", "generated", { ...context, title: "Measure yogurt", instruction: "Spoon plain yogurt into a measuring cup to 125 mL." }).id, "cup");
+  assert.equal(getGuidePhoto("gather", "generated", { ...context, title: "Add yogurt", instruction: "Scrape the yogurt into the bowl of banana." }).id, "bananaYogurt");
+  assert.equal(getGuidePhoto("mix", "generated", { ...context, title: "Mix breakfast", instruction: "Stir the banana and yogurt with your spoon." }).id, "bananaYogurt");
+  assert.equal(getGuidePhoto("mash", "generated", { title: "Mash banana", instruction: "Press the banana with the back of a fork." }).id, "bananaMashed");
+});
+
+test("ingredient references avoid unrelated foods and allergy-sensitive substitutions", () => {
+  for (const [name, id] of [["Ripe banana", "bananaWhole"], ["Plain yogurt", "yogurt"], ["Unsweetened Greek yoghurt", "yogurt"], ["Cucumber", "cucumber"], ["Lettuce leaves", "lettuce"], ["Grated carrot", "carrot"], ["Grated cheese", "cheese"], ["Whole wheat bread", "bread"]]) {
+    assert.equal(getIngredientPhoto(name)?.id, id, name);
+  }
+  for (const name of ["Banana bread", "Coconut yogurt", "Dairy-free yogurt", "Vegan grated cheese", "Grated mozzarella", "Cream cheese", "Chickpeas", "Peanut butter", "Plain yogurt or dairy-free alternative", "Banana flour", "Banana and yogurt", "Vegetable soup"]) {
+    assert.equal(getIngredientPhoto(name), null, name);
+  }
+  for (const title of ["Peanut-free Kung Pao chicken", "Banana yogurt smoothie", "Dairy-free banana yogurt bowl", "Banana yogurt pancakes", "Vegan beef tacos"]) assert.equal(getRecipePhoto("generated", title).id, "bowl", title);
+});
+
+test("cold yogurt and other cuisines never receive the tomato stirring photo", () => {
+  assert.equal(getGuidePhoto("mix", "generated", { title: "Stir yogurt", instruction: "Stir plain yogurt slowly." }).id, "yogurt");
+  assert.equal(getGuidePhoto("mix", "generated", { title: "Stir chicken", instruction: "Your helper stirs the chicken in the hot pan.", recipeTitle: "Kung Pao Chicken" }).id, "spoon");
+  assert.equal(getGuidePhoto("mix", undefined, { title: "Stir", instruction: "Move the spoon around in the bowl." }).id, "spoon");
+  assert.equal(getGuidePhoto("spread", "generated", { title: "Spread cream cheese", instruction: "Spread the cream cheese on bread with a spoon." }).id, "spreading");
+  assert.equal(getGuidePhoto("spread", "generated", { title: "Spread peanut butter", instruction: "Spread peanut butter on bread." }).id, "spoon");
+  assert.equal(getGuidePhoto("mash", "generated", { title: "Mash chickpeas", instruction: "Press soft chickpeas with a fork." }).id, "fork");
+});
+
+test("tool lookup distinguishes measuring tools, eating tools and scale zeroing", () => {
+  for (const [name, id] of [["Fork", "fork"], ["Eating spoon", "spoon"], ["1 tablespoon measuring spoon", "measuringPair"], ["Measuring spoons", "spoons"], ["Measuring cup (125 mL)", "cup"], ["Digital kitchen scale", "scale"], ["Colander", "colander"]]) assert.equal(getToolPhoto(name)?.id, id, name);
+  assert.equal(getToolPhoto("Phone stand"), null);
+  assert.equal(getGuidePhoto("measure", "generated", { title: "Zero the scale", instruction: "Press TARE. Check that the display says 0 g." }).id, "scale");
+});
+
+test("starter preparation labels match carrot and wheat bread without changing food types", () => {
+  assert.equal(getIngredientPhoto("Pre-washed, ready-to-eat shredded carrot")?.id, "carrot");
+  assert.equal(getIngredientPhoto("Wheat bread")?.id, "bread");
+  for (const name of ["Ready-to-eat wheat pita bread", "Ready-to-eat mozzarella slices", "Wheat tortillas", "Ready-to-eat dairy-free yogurt", "Pre-washed, ready-to-eat carrot without salt", "Gluten-free wheat bread"]) {
+    assert.equal(getIngredientPhoto(name), null, name);
   }
 });

@@ -1,4 +1,4 @@
-// Generated from the 23 bundled photos and their exported public asset filenames.
+// Generated from the 37 bundled photos and their exported public asset filenames.
 // Update this map when a source JPEG changes; all originals remain bundled offline.
 export const cloudPhotoAssets: Readonly<Record<string, string>> = Object.freeze({
   "wash": "wash.8f9e63d4358366b5cb13e2673695975b.jpg",
@@ -23,7 +23,21 @@ export const cloudPhotoAssets: Readonly<Record<string, string>> = Object.freeze(
   "fridge": "refrigerator.f3dce30dd12514b51547a09e9d9db8aa.jpg",
   "pasta": "tomato-pasta.394ed21ed34d4b9749d4596352c02e95.jpg",
   "taco": "beef-taco.ee42f8144761c770e8df1240fa95ff81.jpg",
-  "kungpao": "kung-pao.73f404f4f90baccfbbfd94e775a9d7cc.jpg"
+  "kungpao": "kung-pao.73f404f4f90baccfbbfd94e775a9d7cc.jpg",
+  "bananaYogurt": "banana-yogurt.921d6a76860afce596e2da4f951325ee.jpg",
+  "bananaWhole": "banana-whole.b7421dfa2762026912a9cde3a3a1a2fe.jpg",
+  "bananaPeeled": "banana-peeled.0a455037ae0d9e2e2822da6529570879.jpg",
+  "yogurt": "plain-yogurt.c55c85c5268ece9613cf46220e77181e.jpg",
+  "bananaMashed": "mashed-banana.78159b230bb3de03a7179cd1b5277bfe.jpg",
+  "measuringPair": "measuring-pair.0d069510a03bddb8c585dc195648b152.jpg",
+  "spreading": "spreading-bread.452efb80159f55ab6e45b3f6e00466e9.jpg",
+  "bread": "sliced-bread.8c6c08f6d993d6db57c55623047b7e4d.jpg",
+  "lettuce": "lettuce.2e8a7eb6241981e1d4fc26f09cd9b9a9.jpg",
+  "cucumber": "cucumber.8081f2fc6dd7a9be72771c9fd59d43d4.jpg",
+  "fork": "fork.2a18563c25d1eb26c3c9106414c6bd52.jpg",
+  "scale": "kitchen-scale.d67619386e778a32a1a704991397a7ee.jpg",
+  "carrot": "grated-carrot.3ddd099d7d3cab1feaead95a5f39a25d.jpg",
+  "cheese": "grated-cheese.27b1ca6ae3ffd3091f4e9ddecfa4caf8.jpg"
 });
 
 export const CLOUD_PHOTO_TIMEOUT_MS = 2000;

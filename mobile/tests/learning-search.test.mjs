@@ -12,7 +12,8 @@ test('measurement and draining aliases find the existing offline lessons', () =>
     assert.ok(titles.includes('Tablespoon'));
     assert.ok(titles.includes('Teaspoon'));
   }
-  assert.deepEqual(searchLearningTerms(builtin, 'cups').map(t => t.title), ['Metric cup']);
+  assert.equal(searchLearningTerms(builtin, 'cups')[0].title, 'Metric cup');
+  assert.ok(searchLearningTerms(builtin, 'cups').some(t => t.id === 'half-cup'));
   assert.ok(searchLearningTerms(builtin, 'straining').some(t => t.id === 'drain'));
   assert.ok(searchLearningTerms(builtin, 'how do I mix').some(t => t.id === 'stir'));
 });

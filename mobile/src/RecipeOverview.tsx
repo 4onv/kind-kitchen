@@ -1,0 +1,102 @@
+import React, { useState } from "react";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import type { Recipe } from "./types";
+import MealArt from "./MealArt";
+import { PhotoImage } from "./PhotoViewer";
+import { getIngredientPhoto, getToolPhoto } from "./photoCatalog";
+
+type Props = {
+  recipe: Recipe; ready: string[]; onToggle: (id: string) => void;
+  helperChecked: boolean; onHelper: () => void; onStart: () => void;
+  saved: boolean; saving: boolean; onSave: () => void; onBack: () => void;
+  large: boolean; speaking: boolean; onRead: (text: string) => void; onStop: () => void;
+};
+const stations = ["Ingredients", "Tools", "Ready"];
+export default function RecipeOverview(p: Props) {
+  const [station, setStation] = useState(0);
+  const r = p.recipe;
+  const ingredients = r.ingredients.map(item => ({ id: item.id, title: item.name, amount: item.amount, photo: getIngredientPhoto(item.name), fallback: item.emoji }));
+  const tools = r.tools.map((title, i) => ({ id: `tool-${i}`, title, amount: "", photo: getToolPhoto(title), fallback: "◇" }));
+  const items = station === 0 ? ingredients : tools;
+  const gathered = items.filter(item => p.ready.includes(item.id)).length;
+  return <View>
+    <View style={s.topline}>
+      <Pressable accessibilityRole="button" onPress={p.onBack} style={s.link}><Text style={s.linkText}>← My kitchen</Text></Pressable>
+      <Pressable accessibilityRole="button" disabled={p.saving} accessibilityLabel={p.saved ? "Remove from Saved" : "Save recipe on this phone"} onPress={p.onSave} style={s.save}><Text style={s.linkText}>{p.saving ? "Saving…" : p.saved ? "♥ Saved" : "♡ Save"}</Text></Pressable>
+    </View>
+    <View style={s.cover}>
+      <View pointerEvents="none" style={s.orbit} />
+      <View style={s.coverTop}><Text style={s.kicker}>YOUR LITTLE RECIPE BOOK</Text><Text style={s.star}>✦</Text></View>
+      <Text accessibilityRole="header" style={[s.title, p.large && s.largeTitle]}>{r.title}</Text>
+      <View style={s.facts}>
+        {[`${r.minutes} min`, `${r.servings} serving${r.servings === 1 ? "" : "s"}`, `${r.steps.length} small steps`].map(label => <Text key={label} style={s.fact}>{label}</Text>)}
+      </View>
+      <View style={s.photo}><MealArt recipeId={r.id} recipeTitle={r.title} /></View>
+      <Text style={s.coverFoot}>A little preparation. Then one step at a time.</Text>
+    </View>
+    <View style={s.allergy}>
+      <Text style={s.allergyTitle}>Check the labels</Text>
+      <Text style={[s.body, p.large && s.large]}>{r.allergens.length ? `Contains: ${r.allergens.join(", ")}.` : "Allergy information may be incomplete."}</Text>
+      <Text style={s.small}>Check every package with your helper.</Text>
+      <Text style={s.small}>If an ingredient is unsafe for you, stop and choose another recipe.</Text>
+    </View>
+    <View style={s.stations} accessibilityRole="tablist">
+      {stations.map((label, index) => <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected: station === index }} onPress={() => setStation(index)} style={[s.station, station === index && s.stationActive]}>
+        <View style={[s.number, station === index && s.numberActive]}><Text style={[s.numberText, station === index && s.white]}>{index + 1}</Text></View>
+        <Text style={[s.stationLabel, p.large && { fontSize: 16 }]}>{label}</Text>
+      </Pressable>)}
+    </View>
+    {station < 2 ? <View style={s.section}>
+      <View style={s.topline}><Text accessibilityRole="header" style={s.sectionTitle}>{station === 0 ? "Gather your food" : "Find your tools"}</Text><Text style={s.count}>{gathered}/{items.length}</Text></View>
+      <Text style={s.small}>Tap a card when you have it.</Text>
+      <View style={s.grid}>
+        {items.map(item => <Pressable key={item.id} accessibilityRole="checkbox" accessibilityLabel={`${item.amount} ${item.title}`} accessibilityState={{ checked: p.ready.includes(item.id) }} onPress={() => p.onToggle(item.id)} style={[s.item, p.large && { width: "100%" }, p.ready.includes(item.id) && s.itemReady]}>
+          <View style={s.itemPhoto}>{item.photo ? <PhotoImage photo={item.photo} contain /> : <Text accessibilityElementsHidden style={s.fallback}>{item.fallback}</Text>}<View style={[s.check, p.ready.includes(item.id) && s.checked]}><Text style={p.ready.includes(item.id) ? s.white : s.linkText}>{p.ready.includes(item.id) ? "✓" : "○"}</Text></View></View>
+          {!!item.amount && <Text style={[s.amount, p.large && s.large]}>{item.amount}</Text>}
+          <Text style={[s.itemTitle, p.large && s.large]}>{item.title}</Text>
+          {item.photo && <Text style={s.example}>Photo example</Text>}
+        </Pressable>)}
+      </View>
+      <Pressable accessibilityRole="button" onPress={() => p.speaking ? p.onStop() : p.onRead(items.map(i => `${i.amount} ${i.title}`).join(". "))} style={s.read}><Text style={s.linkText}>{p.speaking ? "Stop reading" : "◖ Read this list"}</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => setStation(station + 1)} style={s.primary}><Text style={s.primaryText}>{station === 0 ? "Next: find the tools →" : "Next: get ready →"}</Text></Pressable>
+    </View> : <View style={s.section}>
+      <Text style={s.kicker}>A MOMENT BEFORE WE COOK</Text>
+      <Text accessibilityRole="header" style={s.sectionTitle}>Your recipe, together.</Text>
+      {(r.description.match(/.*?[.!?](?=\s+[A-Z]|$)|.+$/g) || [r.description]).map((part, i) => <View key={i} style={s.descriptionPart}><Text style={s.dot}>✦</Text><Text style={[s.body, { flex: 1 }, p.large && s.large]}>{part.trim()}</Text></View>)}
+      {r.origin === "gemini" && <View style={s.review}>
+        <Text style={s.allergyTitle}>Review this new guide</Text>
+        <Text style={s.small}>Check these with your trusted helper:</Text>
+        <View style={s.reviewChecks}>{["Ingredients & amounts", "Tools & cooking times", "Allergies & safety"].map(label => <Text key={label} style={s.reviewCheck}>○  {label}</Text>)}</View>
+        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: p.helperChecked }} onPress={p.onHelper} style={s.confirm}><Text style={s.linkText}>{p.helperChecked ? "✓" : "○"}</Text><Text style={[s.body, { flex: 1 }]}>My helper and I have checked this recipe.</Text></Pressable>
+      </View>}
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled: r.origin === "gemini" && !p.helperChecked }} disabled={r.origin === "gemini" && !p.helperChecked} onPress={p.onStart} style={[s.primary, r.origin === "gemini" && !p.helperChecked && { opacity: 0.45 }]}><Text style={s.primaryText}>I’m ready. Let’s cook →</Text></Pressable>
+      <Text style={s.foot}>You can pause whenever you need.</Text>
+    </View>}
+  </View>;
+}
+const s = StyleSheet.create({
+  topline: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  link: { minHeight: 48, justifyContent: "center" }, linkText: { color: "#315E83", fontWeight: "600", fontSize: 16, lineHeight: 23 },
+  save: { minHeight: 44, borderRadius: 24, backgroundColor: "#DFEDF8", paddingHorizontal: 17, justifyContent: "center" },
+  cover: { backgroundColor: "#DCECF7", borderRadius: 30, borderWidth: 1, borderColor: "#C8DEED", padding: 20, overflow: "hidden", marginTop: 10 },
+  coverTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  orbit: { position: "absolute", width: 330, height: 330, borderRadius: 180, borderWidth: 1, borderColor: "#FFFFFFB0", right: -170, top: -80 },
+  kicker: { color: "#4D718C", fontSize: 10, lineHeight: 16, fontWeight: "700", letterSpacing: 1.6 },
+  star: { color: "#9B7135", fontSize: 26 },
+  title: { fontFamily: Platform.OS === "ios" ? "Georgia" : "serif", fontStyle: "italic", fontSize: 34, lineHeight: 39, letterSpacing: -0.7, color: "#243D56", marginTop: 8, marginBottom: 16 },
+  largeTitle: { fontSize: 39, lineHeight: 45 }, facts: { flexDirection: "row", flexWrap: "wrap", gap: 7, marginBottom: 20 },
+  fact: { color: "#365B76", backgroundColor: "#F8FCFF", borderRadius: 20, paddingHorizontal: 11, paddingVertical: 7, fontSize: 12, lineHeight: 18 },
+  photo: { height: 235, borderTopLeftRadius: 65, borderTopRightRadius: 65, borderBottomLeftRadius: 18, borderBottomRightRadius: 18, overflow: "hidden", borderWidth: 5, borderColor: "#FFFFFF" },
+  coverFoot: { color: "#47667E", fontSize: 13, lineHeight: 20, textAlign: "center", marginTop: 14 },
+  allergy: { padding: 18, backgroundColor: "#FCF1DD", borderRadius: 20, gap: 5, marginVertical: 18, borderWidth: 1, borderColor: "#ECDABA" },
+  allergyTitle: { fontSize: 18, lineHeight: 25, fontWeight: "700", color: "#74502E" },
+  body: { color: "#243D56", fontSize: 17, lineHeight: 25 }, small: { color: "#536C80", fontSize: 15, lineHeight: 23 }, large: { fontSize: 23, lineHeight: 32 },
+  stations: { flexDirection: "row", padding: 6, borderRadius: 22, backgroundColor: "#EAF2F9", gap: 4 }, station: { flex: 1, alignItems: "center", paddingVertical: 12, gap: 7, borderRadius: 17 }, stationActive: { backgroundColor: "white" },
+  number: { width: 29, height: 29, borderRadius: 16, backgroundColor: "#DBE8F2", alignItems: "center", justifyContent: "center" }, numberActive: { backgroundColor: "#315E83" }, numberText: { color: "#315E83", fontWeight: "700" }, white: { color: "#FFFFFF" }, stationLabel: { fontSize: 13, lineHeight: 20, fontWeight: "600", color: "#315E83" },
+  section: { marginTop: 26 }, sectionTitle: { fontFamily: Platform.OS === "ios" ? "Georgia" : "serif", fontStyle: "italic", color: "#243D56", fontSize: 28, lineHeight: 35, flexShrink: 1 }, count: { color: "#315E83", fontSize: 15, fontWeight: "600", backgroundColor: "#DFEDF8", paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 16 }, item: { width: "47%", flexGrow: 1, borderWidth: 1, borderColor: "#D2E2EE", borderRadius: 22, backgroundColor: "#FFFFFF", padding: 10, gap: 5 }, itemReady: { backgroundColor: "#E5F1EA", borderColor: "#8CB79E" },
+  itemPhoto: { height: 100, borderRadius: 15, overflow: "hidden", backgroundColor: "#F6F8FA", justifyContent: "center", alignItems: "center", marginBottom: 4 }, fallback: { fontSize: 43, color: "#7295AD" }, check: { position: "absolute", right: 5, top: 5, width: 28, height: 28, borderRadius: 16, backgroundColor: "#FFFFFF", justifyContent: "center", alignItems: "center", borderWidth: 1, borderColor: "#C8DEED" }, checked: { backgroundColor: "#38664F", borderColor: "#38664F" },
+  amount: { fontSize: 14, lineHeight: 20, fontWeight: "700", color: "#315E83" }, itemTitle: { fontSize: 16, lineHeight: 23, color: "#243D56", fontWeight: "600" }, example: { fontSize: 10, lineHeight: 15, color: "#647B8B" },
+  primary: { minHeight: 58, backgroundColor: "#315E83", borderRadius: 19, alignItems: "center", justifyContent: "center", padding: 16, marginTop: 16 }, primaryText: { color: "#FFFFFF", fontSize: 18, lineHeight: 25, fontWeight: "600", textAlign: "center" }, read: { minHeight: 48, justifyContent: "center", alignItems: "center", marginTop: 14 },
+  descriptionPart: { flexDirection: "row", gap: 12, backgroundColor: "#FFFFFF", borderRadius: 17, padding: 16, marginTop: 12, borderWidth: 1, borderColor: "#D6E5EF" }, dot: { color: "#9B7135", fontSize: 18 }, review: { marginTop: 20, padding: 17, backgroundColor: "#FCF1DD", borderRadius: 22, gap: 10 }, reviewChecks: { gap: 8 }, reviewCheck: { color: "#74502E", fontSize: 16, lineHeight: 23 }, confirm: { flexDirection: "row", gap: 10, padding: 12, backgroundColor: "#FFFFFF", borderRadius: 15, alignItems: "center", minHeight: 54 }, foot: { fontSize: 13, lineHeight: 20, color: "#536C80", textAlign: "center", marginTop: 14 },
+});

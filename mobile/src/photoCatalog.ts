@@ -322,33 +322,246 @@ export const photos: Record<string, KitchenPhoto> = {
     licenseUrl: bysa2,
     changes: "Cropped to the food plate, omitting background drinks and rice; resized and JPEG-compressed. No food was retouched or generated.",
   },
+  bananaYogurt: {
+    id: "bananaYogurt",
+    title: "Banana and yogurt in a bowl",
+    caption: "Food example: banana pieces in yogurt. Use your recipe’s amounts.",
+    description: "A real bowl of plain yogurt with banana pieces and a spoon. There is no extra fruit to add. The example uses slices; follow your guide if it asks you to break the banana by hand.",
+    author: "Fatimah Bello",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Banana_and_yogurt.jpg",
+    license: "CC BY-SA 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
+    changes: "Cropped to the named food, tool, or action; resized and JPEG-compressed. No generated content or retouching.",
+    source: require("../assets/photos/banana-yogurt.jpg"),
+  },
+  bananaWhole: {
+    id: "bananaWhole",
+    title: "Whole banana",
+    caption: "Ingredient reference: one banana with its peel on.",
+    description: "A real yellow banana on a white background. This helps identify the ingredient; choose the number and ripeness stated in your recipe.",
+    author: "Evan-Amos",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Banana-Single.jpg",
+    license: "CC BY-SA 3.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0",
+    changes: "Resized and JPEG-compressed. No generated content or retouching.",
+    source: require("../assets/photos/banana-whole.jpg"),
+  },
+  bananaPeeled: {
+    id: "bananaPeeled",
+    title: "Peeled banana",
+    caption: "Food reference: a banana after its peel has been removed.",
+    description: "A real peeled banana on a clean paper towel. This shows the result of peeling, not the hand movement. Follow your step for where to place the banana.",
+    author: "Famartin",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:2019-02-07_13_30_47_A_single_peeled_Chiquita_banana_in_the_Franklin_Farm_section_of_Oak_Hill,_Fairfax_County,_Virginia.jpg",
+    license: "CC BY-SA 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
+    changes: "Resized and JPEG-compressed. No generated content or retouching.",
+    source: require("../assets/photos/banana-peeled.jpg"),
+  },
+  yogurt: {
+    id: "yogurt",
+    title: "Plain yogurt",
+    caption: "Ingredient reference: plain yogurt. Check the label on your own container.",
+    description: "A real bowl of plain yogurt. The photograph cannot identify ingredients or allergens in your product. Use the type and quantity listed in your guide.",
+    author: "Janet Guynn / Alabama Extension",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Plain_Yogurt.jpg",
+    license: "CC0",
+    licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    changes: "Resized and JPEG-compressed. No generated content or retouching.",
+    source: require("../assets/photos/plain-yogurt.jpg"),
+  },
+  bananaMashed: {
+    id: "bananaMashed",
+    title: "Mashed banana",
+    caption: "Food reference: soft banana after mashing.",
+    description: "Real mashed banana in a blue bowl. This shows a soft, lumpy result. It is not a demonstration of pressing with a fork.",
+    author: "Personal Creations",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Mashed_banana_in_a_bowl_(15279725312).jpg",
+    license: "CC BY 2.0",
+    licenseUrl: "https://creativecommons.org/licenses/by/2.0",
+    changes: "Cropped to the named food, tool, or action; resized and JPEG-compressed. No generated content or retouching.",
+    source: require("../assets/photos/mashed-banana.jpg"),
+  },
+  measuringPair: {
+    id: "measuringPair",
+    title: "Teaspoon and tablespoon",
+    caption: "Tool reference: 1 teaspoon = 5 mL; 1 tablespoon = 15 mL.",
+    description: "Two real measuring spoons with readable 1 TSP / 5 ml and 1 TBS / 15 ml labels. This photo is not actual size. Read the markings on your own measuring spoon.",
+    author: "J.smith",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Teaspoon_%26_tablespoon.jpg",
+    license: "CC BY-SA 3.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0",
+    changes: "Resized and JPEG-compressed. No generated content or retouching.",
+    source: require("../assets/photos/measuring-pair.jpg"),
+  },
+  spreading: {
+    id: "spreading",
+    title: "Spreading with a spoon",
+    caption: "Action example: spreading a creamy food onto bread.",
+    description: "A real person moving a creamy spread across bread with the back of a spoon. The source identifies cream, not a particular brand or type of cream cheese. Use only your recipe’s spread and amount.",
+    author: "Shixart1985",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Person_spreads_cream_on_slice_of_bread_closeup.jpg",
+    license: "CC BY 2.0",
+    licenseUrl: "https://creativecommons.org/licenses/by/2.0",
+    changes: "Cropped to the named food, tool, or action; resized and JPEG-compressed. No generated content or retouching.",
+    source: require("../assets/photos/spreading-bread.jpg"),
+  },
+  bread: {
+    id: "bread",
+    title: "Sliced bread",
+    caption: "Ingredient reference: sliced bread. Your bread may look different.",
+    description: "A real loaf of brown bread with cut slices. Use the type and number of slices in your recipe, and check your bread’s allergy label.",
+    author: "FranHogan",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Fresh_made_bread_05.jpg",
+    license: "CC BY-SA 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
+    changes: "Resized and JPEG-compressed. No generated content or retouching.",
+    source: require("../assets/photos/sliced-bread.jpg"),
+  },
+  lettuce: {
+    id: "lettuce",
+    title: "Lettuce leaves",
+    caption: "Ingredient reference: lettuce leaves.",
+    description: "Real green romaine lettuce leaves. Your recipe may use another kind of lettuce. Use its written amount and washing instructions.",
+    author: "Rainer Zenz",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Romaine_lettuce.jpg",
+    license: "CC BY-SA 3.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0/",
+    changes: "Resized and JPEG-compressed. No generated content or retouching.",
+    source: require("../assets/photos/lettuce.jpg"),
+  },
+  cucumber: {
+    id: "cucumber",
+    title: "Cucumber",
+    caption: "Ingredient reference: a whole cucumber.",
+    description: "A real green cucumber on a white background. This identifies the ingredient; follow your guide for washing and helper-supported cutting.",
+    author: "WiseMan42",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Cucumber_from_Denmark.jpg",
+    license: "CC0",
+    licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    changes: "Resized and JPEG-compressed. No generated content or retouching.",
+    source: require("../assets/photos/cucumber.jpg"),
+  },
+  fork: {
+    id: "fork",
+    title: "Eating fork",
+    caption: "Tool reference: a fork. The points can press soft food.",
+    description: "A real eating fork with four points. This identifies the tool; it does not show a mashing action or demonstrate handling hot food.",
+    author: "Susan Slater",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:98_-_IMG_20150816_101452.jpg",
+    license: "CC BY-SA 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
+    changes: "Resized and JPEG-compressed. No generated content or retouching.",
+    source: require("../assets/photos/fork.jpg"),
+  },
+  scale: {
+    id: "scale",
+    title: "Digital kitchen scale",
+    caption: "Tool reference: a kitchen scale with a zero display and TARE button.",
+    description: "A real digital scale showing 0 g, with an ON/TARE/OFF control. Your scale may look different. Use the grams in your recipe and follow its zeroing instructions.",
+    author: "© Raimond Spekking / CC BY-SA 4.0 (via Wikimedia Commons)",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Digital_kitchen_scale_KE_901-0329.jpg",
+    license: "CC BY-SA 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
+    changes: "Cropped to the named food, tool, or action; resized and JPEG-compressed. No generated content or retouching.",
+    source: require("../assets/photos/kitchen-scale.jpg"),
+  },
+  carrot: {
+    id: "carrot",
+    title: "Grated carrot",
+    caption: "Ingredient reference: carrot in small shreds.",
+    description: "Real orange carrot shreds on a white plate. This shows what grated carrot looks like, not how to use a sharp grater. Use pre-grated carrot or the helper support stated in your recipe.",
+    author: "Tiia Monto",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Grated_carrot_2.jpg",
+    license: "CC BY-SA 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
+    changes: "Resized and JPEG-compressed. No generated content or retouching.",
+    source: require("../assets/photos/grated-carrot.jpg"),
+  },
+  cheese: {
+    id: "cheese",
+    title: "Grated cheese",
+    caption: "Ingredient reference: grated cheese. Use your step’s amount.",
+    description: "Real yellow grated cheese. This identifies the shredded texture. It does not show mozzarella or dairy-free cheese; check the type and allergy label in your guide.",
+    author: "Mack Male from Edmonton, AB, Canada",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Grated_cheese_(331496238).jpg",
+    license: "CC BY-SA 2.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/2.0",
+    changes: "Cropped to the named food, tool, or action; resized and JPEG-compressed. No generated content or retouching.",
+    source: require("../assets/photos/grated-cheese.jpg"),
+  },
 };
 
 const recipePhotoIds: Record<string, string> = {
   "rainbow-chickpea-wraps": "wrap",
-  "banana-yogurt-bowl": "banana",
+  "banana-yogurt-bowl": "bananaYogurt",
   "cucumber-cream-cheese-sandwich": "sandwich",
   "warm-pita-pizza": "pizza",
 };
 
+const textOf = (value: string) => value.toLowerCase().replace(/[’']/g, "").replace(/[-–]/g, " ").replace(/\s+/g, " ").trim();
+const alternativeDairy = /\b(vegan|dairy free|plant based|coconut|almond|soy|soya|oat)\b/;
+
+/** Ingredient references are deliberately narrow: an unknown food gets no misleading substitute. */
+export function getIngredientPhoto(name: string): KitchenPhoto | null {
+  let text = textOf(name);
+  if (/\b(without|no|free from|flavou?red|flavou?ring|powder|flour|juice|smoothie|cake|pancake|muffin|ice cream)\b/.test(text)) return null;
+  // Preparation labels do not change the pictured ingredient; dietary qualifiers do.
+  text = text.replace(/^(?:(?:pre washed|ready to eat)\s*,?\s*)+/, "").trim();
+  if (/^(?:(?:a|one|small|medium|large|ripe|yellow|fresh|whole|peeled|sliced|chopped|mashed)\s+)*bananas?$/.test(text)) {
+    return /\bmashed\b/.test(text) ? photos.bananaMashed : /\b(peeled|sliced|chopped)\b/.test(text) ? photos.bananaPeeled : photos.bananaWhole;
+  }
+  if (!alternativeDairy.test(text) && /^(?:(?:plain|natural|greek|unsweetened|low fat|full fat|fat free)\s+)*yogh?urt$/.test(text)) return photos.yogurt;
+  if (/^(?:(?:fresh|small|medium|large|whole|english|sliced|washed)\s+)*cucumbers?(?:\s+slices)?$/.test(text)) return photos.cucumber;
+  if (/^(?:(?:fresh|washed|green|romaine|iceberg|shredded)\s+)*lettuce(?:\s+leaves)?$/.test(text)) return photos.lettuce;
+  if (/^(?:(?:fresh|washed|ready|pre|finely)\s+)*(?:grated|shredded)\s+carrots?$/.test(text)) return photos.carrot;
+  if (!alternativeDairy.test(text) && /^(?:(?:grated|shredded|yellow|mild|medium|sharp|cheddar)\s+)+(?:cheddar\s+)?cheese$/.test(text)) return photos.cheese;
+  if (/^(?:(?:sliced|whole wheat|wheat|wholemeal|whole grain|brown|white|sandwich)\s+)*bread(?:\s+slices)?$/.test(text)) return photos.bread;
+  return null;
+}
+
+/** Match the actual tool; a fork is never represented by an eating spoon. */
+export function getToolPhoto(name: string): KitchenPhoto | null {
+  const text = textOf(name);
+  if (/\b(scale|scales)\b/.test(text)) return photos.scale;
+  if (/\b(tablespoons?|teaspoons?|tbsp|tsp)\b/.test(text)) return photos.measuringPair;
+  if (/\bmeasuring spoons?\b/.test(text)) return photos.spoons;
+  if (/\bmeasuring (cup|jug)\b/.test(text) || /^metric cup$/.test(text)) return photos.cup;
+  if (/\bforks?\b/.test(text)) return photos.fork;
+  if (/\bspoons?\b/.test(text)) return photos.spoon;
+  if (/\b(colander|strainer)\b/.test(text)) return photos.colander;
+  if (/\b(oven mitts?|oven gloves?)\b/.test(text)) return photos.mitt;
+  if (/\b(knife|knives|cutting board|chopping board)\b/.test(text)) return photos.cut;
+  if (/\b(thermometer|temperature probe)\b/.test(text)) return photos.thermometer;
+  if (/\b(skillet|frying pan|wok)\b/.test(text)) return photos.pan;
+  if (/\b(saucepan|pot)\b/.test(text)) return photos.saucepan;
+  if (/\bbowls?\b/.test(text)) return photos.bowl;
+  return null;
+}
+
 /** Match only photographed meal families; unknown food stays an honest tool reference. */
 export function getRecipePhoto(recipeId?: string, recipeTitle = ""): KitchenPhoto {
-  const known = recipePhotoIds[recipeId || ""];
+  const known = Object.prototype.hasOwnProperty.call(recipePhotoIds, recipeId || "") ? recipePhotoIds[recipeId || ""] : undefined;
   if (known) return photos[known];
-  const title = recipeTitle.toLowerCase();
-  if (/\bkung\s+pao\b/.test(title) && /\bchicken\b/.test(title)) return photos.kungpao;
-  if (/\btacos?\b/.test(title) && /\bbeef\b/.test(title)) return photos.taco;
+  const title = textOf(recipeTitle);
+  // A serving example must not contradict an explicitly requested exclusion.
+  if (/\b(without|free from|no)\b|\b\w+ free\b/.test(title)) return photos.bowl;
+  if (/\bkung\s+pao\b/.test(title) && /\bchicken\b/.test(title) && !/\b(vegan|vegetarian)\b/.test(title)) return photos.kungpao;
+  if (/\btacos?\b/.test(title) && /\bbeef\b/.test(title) && !/\b(vegan|vegetarian)\b/.test(title)) return photos.taco;
   if (/\b(pasta|spaghetti)\b/.test(title) && /\b(tomato|marinara)\b/.test(title)) return photos.pasta;
+  if (/\bbananas?\b/.test(title) && /\byogh?urt\b/.test(title) && !alternativeDairy.test(title) && !/\b(bread|cakes?|pancakes?|muffins?|smoothies?|frozen|parfaits?|granola|berries|strawberries|strawberry)\b/.test(title)) return photos.bananaYogurt;
+  if (/^(?:plain\s+|greek\s+)?yogh?urt(?:\s+bowl)?$/.test(title)) return photos.yogurt;
   return photos.bowl;
 }
 
 export type PhotoContext = { title?: string; instruction?: string; recipeTitle?: string };
 
-/** Specific actions override the generator's broad visual label. All paths have a local photo. */
+/** Specific ingredients and actions override broad generator labels. Every path stays offline. */
 export function getGuidePhoto(kind: Visual, recipeId?: string, context: PhotoContext = {}): KitchenPhoto {
-  const title = (context.title || "").toLowerCase();
-  const action = `${title} ${context.instruction || ""}`.toLowerCase();
-  const meal = (context.recipeTitle || "").toLowerCase();
+  const title = textOf(context.title || "");
+  const action = textOf(title + " " + (context.instruction || ""));
+  const meal = textOf(context.recipeTitle || "");
+  const mealPhoto = getRecipePhoto(recipeId, context.recipeTitle);
   const gathering = kind === "gather" && /\b(gather|collect|tools|equipment)\b/.test(title);
   if (/\b(refrigerator|refrigerate|fridge)\b/.test(action)) return photos.fridge;
   if (!gathering && /\b(thermometer|internal temperature|temperature probe)\b/.test(action)) return photos.thermometer;
@@ -356,19 +569,18 @@ export function getGuidePhoto(kind: Visual, recipeId?: string, context: PhotoCon
   if (/\bhands?\b/.test(title) || (kind === "wash" && /\bhands?\b/.test(action))) return photos.wash;
   if (/\b(cleanup|cleaning|washing|wash|rinse|rinsing|dry)\b/.test(title) && /\b(tools?|dishes|workspace|counter|utensils|pots?|pans?)\b/.test(action)) return photos.cleanup;
 
-  // A metric cup instruction must never show a tablespoon merely because visual="measure".
-  if (!gathering && (kind === "measure" || kind === "cup" || /\bmeasur(?:e|ing)\b/.test(title))) {
+  // Measuring tools take priority over the ingredient being measured.
+  if (!gathering && (kind === "measure" || kind === "cup" || /\b(measur(?:e|ing)|weigh|tare|zero)\b/.test(title))) {
+    if (/\b(scale|weigh|tare|grams?)\b/.test(action)) return photos.scale;
     if (/\b(cups?|jug)\b/.test(action)) return photos.cup;
-    if (/\b(tablespoons?|teaspoons?|measuring spoons?|tbsp|tsp)\b/.test(action)) return photos.spoons;
+    if (/\b(tablespoons?|teaspoons?|tbsp|tsp)\b/.test(action)) return photos.measuringPair;
+    if (/\bmeasuring spoons?\b/.test(action)) return photos.spoons;
   }
   if (!gathering && (/\bdrain(?:ing)?\b/.test(title) || /\bpour\w*\b.*\bcolander\b/.test(action))) return photos.colander;
-  const photographedWarmMeal = ["pasta", "kungpao", "taco"].includes(getRecipePhoto(recipeId, context.recipeTitle).id);
-  if ((/\bstir(?:s|ring)?\b/.test(action) || /\bmix(?:es|ing)?\b/.test(title)) && (/\b(pot|pan|skillet|hot|warm)\b/.test(action) || photographedWarmMeal)) return photos.stirring;
-  if (/^stir(?:ring)?$/.test(title)) return photos.stirring;
+  if (kind === "serve") return mealPhoto;
   if (/\bboil(?:s|ing)?\b/.test(title)) return photos.boiling;
-  if (kind === "serve") return getRecipePhoto(recipeId, context.recipeTitle);
   if (kind === "heat") {
-    if (/\bcool(?:ed|ing)?\b/.test(title) && !/\b(pot|pan|skillet)\b/.test(title)) return getRecipePhoto(recipeId, context.recipeTitle);
+    if (/\bcool(?:ed|ing)?\b/.test(title) && !/\b(pot|pan|skillet)\b/.test(title)) return mealPhoto;
     if (/\boven\b/.test(action)) return photos.mitt;
     if (/\b(skillet|frying pan|wok)\b/.test(action)) return photos.pan;
     if (/\b(pot|saucepan)\b/.test(action) || /\b(pasta|spaghetti)\b/.test(meal)) return photos.saucepan;
@@ -378,24 +590,33 @@ export function getGuidePhoto(kind: Visual, recipeId?: string, context: PhotoCon
     if (/\b(skillet|pan|wok)\b/.test(action)) return photos.pan;
     if (/\b(pot|saucepan)\b/.test(action)) return photos.saucepan;
   }
-  // These also make tool and word explanations useful without a recipe context.
-  if (/\b(thermometer|internal temperature)\b/.test(title)) return photos.thermometer;
-  if (/\b(skillet|frying pan|wok)\b/.test(title)) return photos.pan;
-  if (/\b(saucepan|pot)\b/.test(title)) return photos.saucepan;
-  if (/\b(colander|strainer|drain)\b/.test(title)) return photos.colander;
-  if (kind === "fold" && recipeId && !recipePhotoIds[recipeId]) return photos.bowl;
+
+  const mixing = /\b(stir(?:s|ring)?|mix(?:es|ing)?)\b/.test(title) || kind === "mix";
+  const bananaYogurt = mealPhoto.id === "bananaYogurt" || (/\bbananas?\b/.test(action) && /\byogh?urt\b/.test(action) && !alternativeDairy.test(action) && !/\b(flour|batter|dough|cakes?|pancakes?|muffins?|smoothies?|granola)\b/.test(action + " " + meal));
+  if (mixing && bananaYogurt) return photos.bananaYogurt;
+  if (mixing && /\byogh?urt\b/.test(action) && !alternativeDairy.test(action)) return photos.yogurt;
+  // This action photo contains tomato sauce. Never use it for cold food or other cuisines.
+  if (mixing && (/\b(tomato|marinara)\s+(?:pasta\s+)?sauce\b/.test(action) || mealPhoto.id === "pasta")) return photos.stirring;
+  if (mixing) return getToolPhoto(action) || photos.spoon;
+  if (kind === "mash" || /\bmash(?:ed|ing)?\b/.test(title)) return /\bbananas?\b/.test(action) ? photos.bananaMashed : photos.fork;
+  if (/\bpeel(?:ing)?\b/.test(title) && /\bbananas?\b/.test(action)) return photos.bananaPeeled;
+  if (/\bbananas?\b/.test(title)) return /\b(piece|pieces|break|cut|add|put)\b/.test(action) ? photos.bananaPeeled : photos.bananaWhole;
+  if (/\byogh?urt\b/.test(title) && !alternativeDairy.test(action)) return bananaYogurt && /\b(add|pour|put|mix)\b/.test(title) ? photos.bananaYogurt : photos.yogurt;
+  if ((kind === "spread" || /\bspread(?:ing)?\b/.test(title)) && /\b(bread|sandwich)\b/.test(action + " " + meal) && /\b(cream cheese|creamy spread)\b/.test(action) && !alternativeDairy.test(action)) return photos.spreading;
+  if (/\b(grated|shredded)\s+carrots?\b/.test(action)) return photos.carrot;
+  if (/\b(grated|shredded)\s+(?:cheddar\s+)?cheese\b/.test(action) && !alternativeDairy.test(action) && !/\bmozzarella\b/.test(action)) return photos.cheese;
+  if (/\b(cucumber|lettuce|bread)\b/.test(title) && kind !== "cut" && kind !== "fold") {
+    if (/\bcucumber\b/.test(title)) return photos.cucumber;
+    if (/\blettuce\b/.test(title)) return photos.lettuce;
+    return photos.bread;
+  }
+  const tool = getToolPhoto(title);
+  if (tool) return tool;
+  if (kind === "gather" && /\bingredients?\b/.test(title) && mealPhoto.id !== "bowl") return mealPhoto;
+  if (kind === "fold") return /\b(wrap|tortilla)\b/.test(action + " " + meal) || recipeId === "rainbow-chickpea-wraps" ? photos.wrap : photos.bowl;
   const ids: Partial<Record<Visual, string>> = {
-    wash: "wash",
-    measure: "spoons",
-    cup: "cup",
-    rinse: "colander",
-    mash: "bowl",
-    mix: "bowl",
-    gather: "bowl",
-    spread: "spoon",
-    fold: "wrap",
-    cut: "cut",
-    heat: "pan",
+    wash: "wash", measure: "spoons", cup: "cup", rinse: "colander", mash: "fork",
+    mix: "spoon", gather: "bowl", spread: "spoon", cut: "cut", heat: "pan",
   };
   return photos[ids[kind] || "bowl"] || photos.bowl;
 }

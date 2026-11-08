@@ -15,9 +15,17 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
+import RecipeOverview from "./src/RecipeOverview";
+import LearningLibrary from "./src/LearningLibrary";
+import SkillLesson from "./src/SkillLesson";
+import MeasurementGuide, { hasMeasurementGuide } from "./src/MeasurementGuide";
+import StepSkills from "./src/StepSkillCards";
+import { getStepSkills } from "./src/stepSkills";
+import { instructionParts } from "./src/instructionParts";
 import KitchenHero from "./src/KitchenHero";
 import RecipeCard from "./src/RecipeCard";
 import {
@@ -152,6 +160,11 @@ function ReadButton({
 }
 
 function Kitchen() {
+  const { width: windowWidth } = useWindowDimensions();
+  const [instructionPart, setInstructionPart] = useState(0);
+  const [learnOverlay, setLearnOverlay] = useState(false);
+  const learnScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const termScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [customRecipes, setCustomRecipes] = useState<Recipe[]>([]);
   const [recipeRequests, setRecipeRequests] = useState<RecipeRequest[]>([]);
   const searchCooldown = useRef<{ key: string; retryAt: number; title: string; message: string } | null>(null);
@@ -227,9 +240,13 @@ function Kitchen() {
     searchAbort = useRef<AbortController | null>(null);
   const recipe = recipes.find((r) => r.id === selected) || recipes[0],
     current = recipe.steps[step] || recipe.steps[0];
+  const parts = instructionParts(current.instruction);
+  const part = Math.min(instructionPart, Math.max(0, parts.length - 1));
+  const partText = parts[part] || current.instruction;
+  const stepSkills = getStepSkills(current, [...builtinTerms, ...(recipe.glossary || [])]);
   const voiceInput = useRecipeVoiceInput({
-    paused: speaking || !!term || lesson || showCredits || (screen !== "detail" && screen !== "cook"),
-    interruptionPaused: !!term || lesson || showCredits || (screen !== "detail" && screen !== "cook"),
+    paused: speaking || !!term || learnOverlay || lesson || showCredits || (screen !== "detail" && screen !== "cook"),
+    interruptionPaused: !!term || learnOverlay || lesson || showCredits || (screen !== "detail" && screen !== "cook"),
     onTranscript: handleVoiceCommand,
     onInterruption: handleVoiceInterruption,
     transcribeAudio: async (clip, signal) => {
@@ -378,6 +395,8 @@ function Kitchen() {
   useEffect(() => {
     voiceCommandEpoch.current++;
     setSafetyReady(false);
+    setInstructionPart(0);
+    setNotice(message => message.startsWith("Timer finished.") ? "" : message);
     stopTimerSound();
     setSafetyAccepted(null);
     setDeadline(null);
@@ -392,9 +411,9 @@ function Kitchen() {
       );
       if (voice || voiceInput.active)
         void narrate(
-          voiceInput.active ? recipeStepSpeech({ ...voiceContext(), safetyAccepted: false }) : current.safety
+          voiceInput.active ? recipeStepSpeech({ ...voiceContext(0), safetyAccepted: false }) : current.safety
             ? current.safety.message
-            : current.title + ". " + current.instruction,
+            : current.title + ". " + (instructionParts(current.instruction)[0] || current.instruction),
         );
     }
   }, [screen, step, selected]);
@@ -489,8 +508,9 @@ function Kitchen() {
     await stopVoice();
     if (operation === voiceCommandEpoch.current) setVoiceReply(voiceModeRef.current ? "Reading paused. I’m listening." : "Reading paused.");
   }
-  function voiceContext(): CommandContext {
-    return { recipe, screen, step, helperChecked, safetyAccepted: safetyAccepted === current.id, remaining, timerRunning: deadline !== null };
+  function voiceContext(readingPart = part): CommandContext {
+    const spokenRecipe = { ...recipe, steps: recipe.steps.map((item, index) => index === step ? { ...item, instruction: parts[readingPart] || item.instruction } : item) };
+    return { recipe: spokenRecipe, screen, step, helperChecked, safetyAccepted: safetyAccepted === current.id, remaining, timerRunning: deadline !== null };
   }
   async function beginRecipeVoice() {
     const operation = ++voiceCommandEpoch.current;
@@ -540,6 +560,14 @@ function Kitchen() {
     const stillCurrent = () => operation === voiceCommandEpoch.current;
     const recipeTerms = terms.filter(item => recipe.steps.some(s => s.terms.includes(item.id)));
     const command = parseRecipeCommand(transcript, recipeTerms);
+    // Moving through explanation cards must never skip the rest of a step.
+    if (screen === "cook" && (!current.safety || safetyAccepted === current.id)) {
+      if (command.kind === "next" && part < parts.length - 1) {
+        setVoiceHeard(heardText); setInstructionPart(part + 1);
+        setVoiceReply("Next small part."); await narrate(parts[part + 1]); return;
+      }
+      if (command.kind === "repeat") { setVoiceHeard(heardText); await narrate(partText); return; }
+    }
     const plan = planRecipeCommand(command, voiceContext());
     setVoiceHeard(heardText.slice(0, 240));
     setVoiceReply(command.kind === "ingredients" ? "Reading the ingredients and allergy labels."
@@ -1077,190 +1105,14 @@ function Kitchen() {
               </View>
             </>
           )}
-          {(screen === "detail" || screen === "cook") && (
-            <RecipeVoiceControls
-              active={voiceInput.active}
-              status={voiceInput.status}
-              speaking={speaking}
-              error={voiceInput.error}
-              heard={voiceHeard}
-              response={voiceReply}
-              large={large}
-              onStart={() => void beginRecipeVoice()}
-              onStop={() => void endRecipeVoice()}
-              onPauseReading={() => void pauseRecipeReading()}
-            />
-          )}
           {screen === "detail" && (
-            <>
-              <Pressable
-                accessibilityRole="button"
-                style={styles.back}
-                onPress={() => setScreen("home")}
-              >
-                <Text style={styles.readText}>← Back to recipes</Text>
-              </Pressable>
-              <View
-                style={[styles.detailArt, { backgroundColor: recipe.color }]}
-              >
-                <MealArt recipeId={recipe.id} recipeTitle={recipe.title} size={275} />
-              </View>
-              <View style={[styles.row, { marginTop: 22 }]}>
-                <Text accessibilityRole="header" style={[styles.title, { flex: 1, fontSize: 32 }]}>
-                  {recipe.title}
-                </Text>
-              </View>
-              <Text style={styles.subtitle}>{recipe.description}</Text>
-              <Text style={styles.small}>
-                {recipe.minutes} minutes · {recipe.servings} servings ·{" "}
-                {recipe.steps.length} steps
-              </Text>
-              <View style={styles.localSave}>
-                {favorites.includes(recipe.id) && (
-                  <Text accessibilityLiveRegion="polite" style={[styles.small, large && styles.large]}>
-                    Saved on this phone. Find this recipe in Saved.
-                  </Text>
-                )}
-                <Button
-                  large={large}
-                  secondary
-                  disabled={!loaded || savingRecipe}
-                  label={savingRecipe ? "Saving changes…" : favorites.includes(recipe.id) ? "Remove from Saved" : "Save recipe on this phone"}
-                  onPress={() => void favorite()}
-                />
-                {!favorites.includes(recipe.id) && (
-                  <Text style={[styles.caption, large && styles.small]}>
-                    Keep the ingredients, pictures, word help, and every cooking step on this phone.
-                  </Text>
-                )}
-              </View>
-              <ReadButton
-                speaking={speaking}
-                onRead={narrate}
-                onStop={stopVoice}
-                text={`${recipe.title}. ${recipe.description}. Check every ingredient label. ${recipe.allergens.length ? "Contains " + recipe.allergens.join(", ") : "Allergy information is not complete."}. You need: ${recipe.ingredients.map(i => i.amount + " " + i.name).join(". ")}. Tools: ${recipe.tools.join(". ")}.`}
-              />
-              <View style={styles.safetyNote}>
-                <Text style={styles.safetyTitle}>Before you start</Text>
-                <Text style={txt}>
-                  Check every ingredient label. Contains:{" "}
-                  {recipe.allergens.length ? recipe.allergens.join(", ") : "check all packages; this list may be incomplete"}. If an ingredient is unsafe for
-                  you, choose a different recipe or ask your helper.
-                </Text>
-              </View>
-              <Text accessibilityRole="header" style={styles.sectionTitle}>
-                Everything you need
-              </Text>
-              <Text style={styles.cardTitle}>Ingredients</Text>
-              <Text style={styles.small}>Tap each one when you have it.</Text>
-              {recipe.ingredients.map((i) => (
-                <Pressable
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: ready.includes(i.id) }}
-                  aria-checked={ready.includes(i.id)}
-                  key={i.id}
-                  onPress={() =>
-                    setReady((a) =>
-                      a.includes(i.id)
-                        ? a.filter((x) => x !== i.id)
-                        : [...a, i.id],
-                    )
-                  }
-                  style={[
-                    styles.ingredient,
-                    ready.includes(i.id) && { backgroundColor: C.sage },
-                  ]}
-                >
-                  <Text style={{ fontSize: 30, width: 44 }}>{i.emoji}</Text>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.body, { fontWeight: "700" }]}>
-                      {i.name}
-                    </Text>
-                    <Text style={styles.small}>{i.amount}</Text>
-                  </View>
-                  <Text style={styles.check}>
-                    {ready.includes(i.id) ? "✓" : "○"}
-                  </Text>
-                </Pressable>
-              ))}
-              <Text accessibilityRole="header" style={styles.sectionTitle}>
-                Tools and equipment
-              </Text>
-              <Text style={styles.small}>Tap each one when it is ready.</Text>
-              {recipe.tools.map((tool, index) => {
-                const id = `tool-${index}`;
-                return (
-                  <Pressable
-                    key={id}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: ready.includes(id) }}
-                    aria-checked={ready.includes(id)}
-                    onPress={() =>
-                      setReady((items) =>
-                        items.includes(id)
-                          ? items.filter((item) => item !== id)
-                          : [...items, id],
-                      )
-                    }
-                    style={[
-                      styles.ingredient,
-                      ready.includes(id) && { backgroundColor: C.sage },
-                    ]}
-                  >
-                    <Text style={styles.check}>
-                      {ready.includes(id) ? "✓" : "○"}
-                    </Text>
-                    <Text style={[styles.body, { flex: 1 }]}>{tool}</Text>
-                  </Pressable>
-                );
-              })}
-              {recipe.origin === "gemini" && (
-                <View style={styles.safetyNote}>
-                  <Text accessibilityRole="header" style={styles.safetyTitle}>
-                    Check this new recipe together
-                  </Text>
-                  <Text style={txt}>
-                    Gemini wrote these steps. Ask your trusted helper to check
-                    the amounts, allergy labels, tools, times, and safety
-                    instructions with you.
-                  </Text>
-                  <ReadButton
-                    speaking={speaking}
-                    onRead={narrate}
-                    onStop={stopVoice}
-                    text="Gemini wrote this recipe. Ask your trusted helper to check the ingredients, amounts, times, tools, and safety steps before cooking."
-                  />
-                  <Pressable
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: helperChecked }}
-                    aria-checked={helperChecked}
-                    onPress={() => setHelperChecked(!helperChecked)}
-                    style={styles.ingredient}
-                  >
-                    <Text style={styles.check}>
-                      {helperChecked ? "✓" : "○"}
-                    </Text>
-                    <Text style={[styles.body, { flex: 1 }]}>
-                      My helper and I have checked this recipe.
-                    </Text>
-                  </Pressable>
-                </View>
-              )}
-              <Button
-                large={large}
-                label="I’m ready. Let’s cook →"
-                disabled={recipe.origin === "gemini" && !helperChecked}
-                onPress={() => {
-                  setStep(0);
-                  setScreen("cook");
-                }}
-              />
-              <Text style={styles.caption}>
-                {storageFailed
-                  ? "Go at your pace. Your latest progress has not been saved yet."
-                  : "Go at your pace. Your progress saves on this phone."}
-              </Text>
-            </>
+            <RecipeOverview key={recipe.id} recipe={recipe} ready={ready}
+              onToggle={id => setReady(items => items.includes(id) ? items.filter(item => item !== id) : [...items, id])}
+              helperChecked={helperChecked} onHelper={() => setHelperChecked(!helperChecked)}
+              onStart={() => { setStep(0); setScreen("cook"); }}
+              saved={favorites.includes(recipe.id)} saving={!loaded || savingRecipe}
+              onSave={() => void favorite()} onBack={() => setScreen("home")}
+              large={large} speaking={speaking} onRead={text => void narrate(text)} onStop={stopVoice} />
           )}
           {screen === "cook" && (
             <>
@@ -1298,7 +1150,8 @@ function Kitchen() {
               </View>
               {current.safety && safetyAccepted !== current.id ? (
                 <View style={styles.gate}>
-                  <Text style={{ fontSize: 52 }}>⚠</Text>
+                  <View style={styles.safetyBadge}><Text style={styles.safetyBadgeText}>PAUSE · CHECK TOGETHER</Text></View>
+                  <VisualGuide kind={current.visual} recipeId={recipe.id} recipeTitle={recipe.title} title={current.title} instruction={current.instruction} size={Math.min(240, windowWidth - 128)} />
                   <Text accessibilityRole="header" style={styles.title}>
                     {current.safety.title}
                   </Text>
@@ -1336,7 +1189,7 @@ function Kitchen() {
                       );
                       if (voice || voiceInput.active)
                         void narrate(
-                          voiceInput.active ? recipeStepSpeech({ ...voiceContext(), safetyAccepted: true }) : current.title + ". " + current.instruction,
+                          voiceInput.active ? recipeStepSpeech({ ...voiceContext(), safetyAccepted: true }) : current.title + ". " + partText,
                         );
                     }}
                   />
@@ -1354,29 +1207,31 @@ function Kitchen() {
                 </View>
               ) : (
                 <>
-                  <Text style={styles.eyebrow}>ONE THING AT A TIME</Text>
-                  <Text accessibilityRole="header" style={styles.title}>
+                  <View style={styles.stepPaper}>
+                  <View style={styles.row}><Text style={styles.eyebrow}>ONE SMALL ACTION</Text><Text style={styles.stepStar}>✦</Text></View>
+                  <Text accessibilityRole="header" style={styles.stepTitle}>
                     {current.title}
                   </Text>
                   <View style={styles.guide}>
                     <VisualGuide
                       kind={current.visual}
+                      size={Math.min(440, windowWidth - 88)}
                       recipeId={recipe.id}
                         recipeTitle={recipe.title}
                         title={current.title}
-                        instruction={current.instruction}
+                        instruction={partText}
                       expanded={lesson}
                       onClose={() => setLesson(false)}
                     />
                   </View>
-                  <Text style={[styles.instruction, large && { fontSize: 31 }]}>
-                    {current.instruction}
-                  </Text>
+                  {parts.length > 1 && <View style={styles.partsRow}>{parts.map((_, i) => <View key={i} style={[styles.partDot, i <= part && styles.partDone]} />)}<Text style={styles.small}>Part {part + 1} of {parts.length}</Text></View>}
+                  <Text accessibilityLiveRegion="polite" style={[styles.instruction, large && { fontSize: 31 }]}>{partText}</Text>
+                  {part > 0 && <Pressable accessibilityRole="button" style={styles.back} onPress={() => { stopVoice(); setInstructionPart(part - 1); }}><Text style={styles.readText}>← Read the previous part</Text></Pressable>}
                   <ReadButton
                     speaking={speaking}
                     onRead={narrate}
                     onStop={stopVoice}
-                    text={current.title + ". " + current.instruction}
+                    text={current.title + ". " + partText}
                   />
                   <Pressable
                     accessibilityRole="button"
@@ -1385,29 +1240,9 @@ function Kitchen() {
                   >
                     <Text style={styles.readText}>{"Enlarge photo"}</Text>
                   </Pressable>
-                  <Text style={styles.caption}>
-                    Real photo reference. Ask your helper to show the action.
-                  </Text>
-                  {current.terms.length > 0 && (
-                    <View style={styles.wordRow}>
-                      {current.terms.map((id) => {
-                        const t = terms.find((t) => t.id === id);
-                        return (
-                          t && (
-                            <Pressable
-                              key={id}
-                              accessibilityRole="button"
-                              onPress={() => setTerm(t)}
-                              style={styles.term}
-                            >
-                              <Text style={styles.readText}>{t.title} ?</Text>
-                            </Pressable>
-                          )
-                        );
-                      })}
-                    </View>
-                  )}
-                  {!!current.timer && (
+                  </View>
+                  {hasMeasurementGuide({ instruction: partText }) && <MeasurementGuide instruction={partText} large={large} compact />}
+                                    {!!current.timer && (
                     <View style={styles.timer}>
                       <Text style={styles.eyebrow}>TAKE THE TIME YOU NEED</Text>
                       <Text style={styles.time}>
@@ -1458,12 +1293,14 @@ function Kitchen() {
                   <Button
                     large={large}
                     label={
-                      step === recipe.steps.length - 1
+                      part < parts.length - 1 ? "Next small part →" : step === recipe.steps.length - 1
                         ? "I made it! ✓"
                         : "Done. Next step →"
                     }
+                    disabled={part === parts.length - 1 && !!current.timer && remaining > 0}
                     onPress={() => {
                       stopVoice();
+                      if (part < parts.length - 1) { setInstructionPart(part + 1); if (voice) void narrate(parts[part + 1]); return; }
                       setDeadline(null);
                       if (step === recipe.steps.length - 1) {
                         setHistory((h) => [...h, recipe.id]);
@@ -1476,19 +1313,34 @@ function Kitchen() {
                     large={large}
                     label="← Previous step"
                     secondary
-                    disabled={step === 0}
+                    disabled={step === 0 || deadline !== null || (!!current.timer && remaining > 0 && remaining < current.timer)}
                     onPress={() => setStep((s) => s - 1)}
                   />
+                  <StepSkills skills={stepSkills} large={large} onSelect={setTerm} onLearn={() => { stopVoice(); setLearnOverlay(true); }} />
                 </>
               )}
             </>
           )}
+          {(screen === "detail" || screen === "cook") && (
+            <RecipeVoiceControls
+              active={voiceInput.active}
+              status={voiceInput.status}
+              speaking={speaking}
+              error={voiceInput.error}
+              heard={voiceHeard}
+              response={voiceReply}
+              large={large}
+              onStart={() => void beginRecipeVoice()}
+              onStop={() => void endRecipeVoice()}
+              onPauseReading={() => void pauseRecipeReading()}
+            />
+          )}
           {screen === "done" && (
             <View style={styles.done}>
-              <Text style={{ fontSize: 85 }}>{recipe.emoji}</Text>
+              <View style={[styles.detailArt, { overflow: "hidden" }]}><MealArt recipeId={recipe.id} recipeTitle={recipe.title} /></View>
               <Text style={styles.eyebrow}>LOOK WHAT YOU MADE</Text>
               <Text style={styles.title}>
-                A meal. A new skill. Your own little win.
+                You made it.
               </Text>
               <Text style={styles.instruction}>
                 You made {recipe.title.toLowerCase()}.
@@ -1525,96 +1377,7 @@ function Kitchen() {
             </View>
           )}
           {screen === "home" && tab === "learn" && (
-            <>
-              <Text style={styles.eyebrow}>SMALL WORDS, MADE SIMPLE</Text>
-              <Text accessibilityRole="header" style={styles.title}>
-                {"A little kitchen\nknow-how."}
-              </Text>
-              <Text style={styles.subtitle}>
-                Tap a picture. Hear an explanation. Try it together.
-              </Text>
-              <View style={styles.learningSearch}>
-                <Text style={[styles.cardTitle, large && styles.large]}>
-                  Find a kitchen skill
-                </Text>
-                <Text style={[styles.body, large && styles.large]}>
-                  Type a word, like measuring, mixing, or draining.
-                </Text>
-                <View style={styles.learningSearchRow}>
-                  <TextInput
-                    accessibilityLabel="Search kitchen skills"
-                    accessibilityHint="Searches your saved explanations as you type. No internet is needed."
-                    value={learningQuery}
-                    onChangeText={setLearningQuery}
-                    placeholder="Search skills"
-                    placeholderTextColor={C.muted}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    maxLength={80}
-                    returnKeyType="search"
-                    onSubmitEditing={() => Keyboard.dismiss()}
-                    style={[styles.learningSearchInput, large && styles.large]}
-                  />
-                  {!!learningQuery && (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Clear skill search"
-                      onPress={() => setLearningQuery("")}
-                      style={styles.learningClear}
-                    >
-                      <Text style={[styles.readText, large && { fontSize: 21 }]}>Clear</Text>
-                    </Pressable>
-                  )}
-                </View>
-                <Text style={[styles.small, large && styles.large]}>
-                  Search works without internet.
-                </Text>
-              </View>
-              <Text
-                accessibilityLiveRegion="polite"
-                style={[styles.learningCount, large && styles.large]}
-              >
-                Showing {filteredLearningTerms.length} of {learningTerms.length} skills
-              </Text>
-              {filteredLearningTerms.length === 0 && (
-                <View style={styles.learningEmpty}>
-                  <Text accessibilityRole="header" style={[styles.cardTitle, large && styles.large]}>
-                    No matching skills yet
-                  </Text>
-                  <Text style={txt}>
-                    Try a shorter word, like cup or rinse. Or see all the skills saved on this phone.
-                  </Text>
-                  <Button
-                    label="Show all skills"
-                    secondary
-                    large={large}
-                    onPress={() => setLearningQuery("")}
-                  />
-                </View>
-              )}
-              {filteredLearningTerms.map((t) => (
-                <Pressable
-                  key={`${t.id}:${t.title}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Learn about ${t.title}`}
-                  accessibilityHint="Opens a picture, explanation, and a Read this to me button."
-                  onPress={() => {
-                    Keyboard.dismiss();
-                    setTerm(t);
-                  }}
-                  style={[styles.lessonCard, large && styles.lessonCardLarge]}
-                >
-                  <View style={[styles.lessonThumb, large && { alignSelf: "center" }]}>
-                    <VisualGuide kind={t.visual} title={t.title} instruction={t.description} size={100} />
-                  </View>
-                  <View style={[{ flex: 1, minWidth: 0 }, large && { flex: 0, width: "100%" }]}>
-                    <Text style={[styles.cardTitle, large && styles.large]}>{t.title}</Text>
-                    <Text style={[styles.small, large && styles.large]}>{t.description}</Text>
-                  </View>
-                  <Text style={styles.readText}>→</Text>
-                </Pressable>
-              ))}
-            </>
+            <LearningLibrary terms={terms} large={large} onSelect={setTerm} />
           )}
           {screen === "home" && tab === "settings" && (
             <>
@@ -1720,7 +1483,7 @@ function Kitchen() {
                 your support team to review recipes and techniques before
                 independent use.
               </Text>
-              <Text style={styles.caption}>Preview: voice interruption update</Text>
+              <Text style={styles.caption}>Preview: visual cooking guide</Text>
             </>
           )}
         </ScrollView>
@@ -1762,61 +1525,27 @@ function Kitchen() {
             </View>
           </SafeAreaView>
         )}
+        <Modal visible={learnOverlay} animationType="slide" onRequestClose={() => { stopVoice(); if (term) setTerm(null); else setLearnOverlay(false); }}>
+          <SafeAreaView style={styles.safe}><ScrollView ref={learnScroll} contentContainerStyle={styles.content}>
+            {term
+              ? <SkillLesson key={term.id} term={term} large={large} speaking={speaking} onRead={narrate} onStop={stopVoice} onStepChange={() => learnScroll.current?.scrollTo({ y: 0, animated: false })} onClose={() => { stopVoice(); setTerm(null); learnScroll.current?.scrollTo({ y: 0, animated: false }); }} />
+              : <LearningLibrary terms={terms} large={large} onSelect={value => { setTerm(value); requestAnimationFrame(() => learnScroll.current?.scrollTo({ y: 0, animated: false })); }} onBack={() => { stopVoice(); setLearnOverlay(false); }} />}
+          </ScrollView></SafeAreaView>
+        </Modal>
         <PhotoCreditsModal
           visible={showCredits}
           onClose={() => setShowCredits(false)}
         />
         <Modal
-          visible={!!term}
+          visible={!!term && !learnOverlay}
           animationType="slide"
           transparent
-          onRequestClose={() => setTerm(null)}
+          onRequestClose={() => { stopVoice(); setTerm(null); }}
         >
           <View style={styles.modalBackdrop}>
             <SafeAreaView style={styles.sheet}>
-              <ScrollView>
-                {term && (
-                  <>
-                    <View style={styles.row}>
-                      <Text style={styles.eyebrow}>LET’S LOOK CLOSER</Text>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Close explanation"
-                        onPress={() => {
-                          stopVoice();
-                          setTerm(null);
-                        }}
-                        style={styles.save}
-                      >
-                        <Text style={{ fontSize: 24 }}>×</Text>
-                      </Pressable>
-                    </View>
-                    <Text accessibilityRole="header" style={styles.title}>
-                      {term.title}
-                    </Text>
-                    <View style={styles.guide}>
-                      <VisualGuide kind={term.visual} title={term.title} instruction={term.description} size={260} />
-                    </View>
-                    <Text style={[styles.instruction, large && styles.large]}>
-                      {term.description}
-                    </Text>
-                    <Text style={styles.body}>{term.tip}</Text>
-                    <ReadButton
-                      speaking={speaking}
-                      onRead={narrate}
-                      onStop={stopVoice}
-                      text={`${term.title}. ${term.description}. ${term.tip}`}
-                    />
-                    <Button
-                      large={large}
-                      label="Got it. Close explanation ✓"
-                      onPress={() => {
-                        stopVoice();
-                        setTerm(null);
-                      }}
-                    />
-                  </>
-                )}
+              <ScrollView ref={termScroll}>
+                {term && <SkillLesson key={term.id} term={term} large={large} speaking={speaking} onRead={narrate} onStop={stopVoice} onStepChange={() => termScroll.current?.scrollTo({ y: 0, animated: false })} onClose={() => { stopVoice(); setTerm(null); }} />}
               </ScrollView>
             </SafeAreaView>
           </View>
@@ -1827,6 +1556,12 @@ function Kitchen() {
 }
 
 const styles = StyleSheet.create({
+  stepPaper: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#CCDDEA", borderRadius: 28, padding: 18, overflow: "hidden" },
+  stepTitle: { fontFamily: Platform.OS === "ios" ? "Georgia" : "serif", fontStyle: "italic", fontSize: 34, lineHeight: 41, color: C.ink, letterSpacing: -0.7 },
+  stepStar: { fontSize: 27, color: "#A17E3D" },
+  partsRow: { flexDirection: "row", flexWrap: "wrap", gap: 7, alignItems: "center", marginTop: 8 },
+  partDot: { width: 18, height: 5, borderRadius: 4, backgroundColor: "#DCE8F1" }, partDone: { backgroundColor: "#628FAF" },
+  safetyBadge: { alignSelf: "flex-start", paddingHorizontal: 12, paddingVertical: 8, backgroundColor: "#F4DDB8", borderRadius: 20 }, safetyBadgeText: { fontSize: 11, lineHeight: 16, letterSpacing: 1, fontWeight: "700", color: "#74502E" },
   safe: { flex: 1, backgroundColor: C.bg },
   header: {
     paddingHorizontal: 20,
@@ -1872,8 +1607,10 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   title: {
+    fontFamily: Platform.OS === "ios" ? "Georgia" : "serif",
+    fontStyle: "italic",
     fontSize: 35,
-    fontWeight: "700",
+    fontWeight: "400",
     letterSpacing: -1.3,
     lineHeight: 43,
     color: C.ink,

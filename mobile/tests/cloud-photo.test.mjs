@@ -14,9 +14,9 @@ vm.runInNewContext(ts.transpileModule(readFileSync(catalogUrl, 'utf8'), {
 
 test('every Cloudinary mapping names the exact real photo also bundled for offline use', () => {
   const photos = Object.values(catalog.photos);
-  assert.equal(Object.keys(cloudPhotoAssets).length, 23);
-  assert.equal(photos.length, 23);
-  assert.equal(readdirSync(new URL('../assets/photos/', import.meta.url)).filter(name => name.endsWith('.jpg')).length, 23);
+  assert.equal(Object.keys(cloudPhotoAssets).length, photos.length);
+  assert.equal(photos.length, 37);
+  assert.equal(readdirSync(new URL('../assets/photos/', import.meta.url)).filter(name => name.endsWith('.jpg')).length, photos.length);
   for (const photo of photos) {
     const filename = cloudPhotoAssets[photo.id];
     const stem = photo.source.split('/').at(-1).replace(/\.jpg$/, '');

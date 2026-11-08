@@ -38,6 +38,12 @@ Recent searches combine local request history with a private database list for t
 
 ## Features and limits
 
+Recipe preparation uses three sections: Ingredients, Tools, and Ready. Ingredient and tool cards show relevant real photographs where available; uncertain matches retain a labelled card rather than substitute another food. There are 37 bundled photos, including plain yogurt, banana preparation, marked measuring spoons, and a kitchen scale.
+
+Cooking instructions page independent sentences without deleting words, quantities or qualifiers. Warnings, conditions and timed instructions remain together. Next small part stays within the current step; completing a timed step requires its timer to finish. Voice commands follow the same parts. Read-aloud remains available beside the instruction, with optional microphone controls below the activity.
+
+Learn includes progressive picture lessons and metric measurement diagrams: 1 tsp = 5 mL, 1 tbsp = 15 mL = 3 tsp, half a metric cup = 125 mL, and one metric cup = 250 mL. Diagrams are labelled illustrations, not actual size. Weight and volume are kept distinct; grams are not converted to mL without an ingredient-specific basis. Opening Learn from a cooking step preserves that step and its timer.
+
 - Four starter recipes and generated recipes saved on-device, a compact photo list, individual recipe pages, allergy labels, ingredient and equipment checklists, and resumable cooking progress.
 - The visible Save recipe on this phone action confirms only after a successful local write. Saved includes the full generated ingredients, tools, steps, timers, and glossary, so reopening does not need another Gemini request. Storage failures remain visible and can be retried; writes are serialized to preserve the latest state.
 - Mandatory acknowledgement before risky instructions, with a trusted helper for knives and heat. This acknowledgement cannot verify that a helper is physically present.

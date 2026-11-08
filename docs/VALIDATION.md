@@ -1,5 +1,13 @@
 # Prototype validation — 7 November 2026
 
+## Visual cooking and measurement revision
+
+- All 167 automated tests and mobile TypeScript pass. Mocked browser checks at 320px and 390px passed recipe preparation tabs, real yogurt ingredient imagery, measurement labels, helper gates, initial timer blocking, returning from Learn to the same step, and horizontal-overflow checks. No provider calls or microphone access were used. Root visually reviewed recipe covers, ingredient cards, a measurement step, and a teaspoon lesson.
+- A separate mocked recipe confirmed sentence paging stays on the same cooking step, narration reads the displayed part, active timers survive Learn/lesson visits and still block Next, and a trailing “Do not” warning remains beside its action. There were no runtime errors, paid calls, or microphone requests.
+- Fourteen additional licensed real photos were visually inspected. All 37 asset IDs, source credits, and Cloudinary mappings agree. Photo regressions cover yogurt/banana contexts, peeling, adding, mashing, tomato-sauce restrictions, and explicit dietary exclusions. Unknown ingredients do not receive an invented substitute photo.
+- Measurement lessons use named marked tools and explicit metric amounts. Tests cover fractional teaspoon/cup measures, grams-versus-mL distinctions, generated glossary IDs, relevant step skills, and offline learning search. Instruction paging preserves every word of more than 200 bundled/reusable instructions and keeps warnings, conditions, abbreviations, decimals and timers together.
+- The repair prompt removes duplicated policy while preserving the full system safety policy, complete untrusted draft and specific validation failures. In an offline fixture the repair message lost 4,208 characters and its whole request was 10.1% smaller; the combined two-request payload was 5.6% smaller. No paid generation was used to measure wall-clock latency, so an actual speedup is not claimed.
+
 ## Voice interruption and Fries repair revision
 
 - All 148 automated tests and mobile TypeScript pass. Mocked browser checks at 320px passed interruptions during pending narration, stable intermediate recognition, exact narration-prefix handling, negation/compound rejection, review/helper/timer guards, background shutdown, and single-recognizer ownership. There were 21 cancelled mocked narrations, zero wake phrases spoken by the app, no provider calls, no runtime errors, and no horizontal overflow. Physical microphone behavior was not exercised.
