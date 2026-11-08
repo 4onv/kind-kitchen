@@ -17,6 +17,10 @@ test('query preserves dish modifiers and only removes difficulty/presentation wo
   assert.deepEqual(recipePhotoSearchTitles({title:'Easy oven baked sweet potato fries'}),['oven baked sweet potato fries','sweet potato fries']);
   assert.deepEqual(recipePhotoSearchTitles({title:'Baked pineapple cheese pizza'}),['baked pineapple cheese pizza']);
   assert.equal(recipePhotoSearchTitle({title:'Tacos with ready-to-eat chicken'}),'tacos with chicken');
+  assert.equal(recipePhotoSearchTitle({title:'Easy Egg Fried Rice with Pre-cooked Egg'}),'egg fried rice');
+  assert.equal(recipePhotoSearchTitle({title:'Easy Potato Salad with Canned Potatoes'}),'potato salad');
+  assert.equal(recipePhotoSearchTitle({title:'Easy Potato Salad with Canned Potatoes and Bacon'}),'potato salad with canned potatoes and bacon');
+  assert.equal(recipePhotoSearchTitle({title:'Easy Egg Fried Rice with Pre-cooked Egg and Chicken'}),'egg fried rice with egg and chicken');
 });
 
 test('actual reusable fries guide tries its oven method first, then a labelled finished-dish reference',async()=>{
@@ -30,7 +34,7 @@ test('actual reusable fries guide tries its oven method first, then a labelled f
 });
 
 test('three visually reviewed references are requested by exact file title with current licensing',async()=>{
-  for(const [recipe,file] of [[getReusableRecipe('fries').recipe,'File:French fries with salt.jpg'],[{title:'Easy potato salad'},'File:Potato Salad.jpg'],[{title:'Egg fried rice'},'File:"Egg Fried Rice".jpg']]) {
+  for(const [recipe,file] of [[getReusableRecipe('fries').recipe,'File:French fries with salt.jpg'],[{title:'Easy potato salad'},'File:Potato Salad.jpg'],[{title:'Egg fried rice'},'File:"Egg Fried Rice".jpg'],[{title:'Easy Egg Fried Rice with Pre-cooked Egg'},'File:"Egg Fried Rice".jpg'],[{title:'Easy Potato Salad with Canned Potatoes'},'File:Potato Salad.jpg']]) {
     const p=page();p.title=file;p.imageinfo[0].extmetadata.ImageDescription.value=file;
     let calls=0;
     const result=await findRecipePhoto(recipe,{fetchImpl:async url=>{
@@ -43,7 +47,7 @@ test('three visually reviewed references are requested by exact file title with 
 });
 
 test('reviewed references are never borrowed for different toppings or potato types',async()=>{
-  for(const title of ['Sweet potato fries','Cheese french fries','Potato salad with bacon','Chicken egg fried rice']) {
+  for(const title of ['Sweet potato fries','Cheese french fries','Potato salad with bacon','Chicken egg fried rice','Easy Potato Salad with Canned Potatoes and Bacon','Easy Egg Fried Rice with Pre-cooked Egg and Chicken']) {
     await assert.rejects(findRecipePhoto({title},{fetchImpl:async url=>{
       const params=new URL(url).searchParams;assert.equal(params.has('titles'),false);return Response.json({batchcomplete:true});
     }}),{code:'RECIPE_PHOTO_UNAVAILABLE'});

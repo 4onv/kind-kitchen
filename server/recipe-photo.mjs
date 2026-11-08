@@ -19,7 +19,8 @@ const REVIEWED_DISH_PHOTOS = Object.freeze({
 /** Only presentation/difficulty words are removed; toppings and preparation remain. */
 export function recipePhotoSearchTitle(recipe) {
   if (typeof recipe?.title !== 'string' || recipe.title.length > 100) throw unavailable();
-  let clean = normalize(recipe.title);
+  const original = normalize(recipe.title);
+  let clean = original;
   const ovenMethod = /\boven method\b/.test(clean);
   clean = clean.replace(/\boven method\b/g, '').replace(/\bfrom frozen\b/g, '')
     .replace(/\b(?:using )?(?:ready to eat|fully cooked|pre cooked|precooked)\b/g, '')
@@ -27,6 +28,10 @@ export function recipePhotoSearchTitle(recipe) {
   const words = clean.split(' ').filter(word => word && !generic.has(word));
   if (!words.length || words.length > 16) throw unavailable();
   const result = `${ovenMethod && !words.includes('oven') ? 'oven ' : ''}${words.join(' ')}`;
+  // These preparation suffixes repeat the dish's named ingredient. Strip only
+  // these complete known phrases, never an extra topping or dietary qualifier.
+  if (result === 'potato salad with canned potatoes') return 'potato salad';
+  if (/^egg fried rice with eggs?$/.test(result) && /\bwith (?:pre cooked|precooked|fully cooked|ready to eat) eggs?$/.test(original)) return 'egg fried rice';
   return result === 'fries' ? 'french fries' : result;
 }
 
