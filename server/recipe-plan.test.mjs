@@ -487,6 +487,35 @@ test("cached recipe results save provider calls and cannot be mutated by clients
   assert.equal(b.recipe.title, "Banana yogurt bowl");
 });
 
+test("Fries-style long allergen warnings identify the exact field and helper gaps in one repair", async () => {
+  const draft = fixture();
+  const warning = "May contain wheat or soy depending on the brand; always check the package label";
+  assert.equal(warning.length, 79);
+  draft.allergens = [warning];
+  draft.steps[4] = { title: "Prepare tray", instruction: "Your helper places parchment paper on the baking sheet.", visual: "gather", terms: [], timer: null, safety: null };
+  assert.throws(() => validateRecipePlan(draft), error =>
+    /allergens\[0\].*60 characters/.test(error.validationIssue) &&
+    /Preserve the full package-label warning/.test(error.validationIssue) &&
+    /Step 5.*safety object/.test(error.validationIssue));
+  const corrected = fixture();
+  corrected.allergens = ["Wheat", "Soy"];
+  corrected.steps.push({ title: "Helper checks the label", instruction: "Your helper checks the package label because the brand may contain wheat or soy.", visual: "gather", terms: [], timer: null, safety: null });
+  let calls = 0;
+  const result = await generateRecipePlan("Fries", { config: { GEMINI_API_KEY: "test" }, fetchImpl: async (url, options) => {
+    calls++;
+    const body = JSON.parse(options.body);
+    assert.match(body.systemInstruction.parts[0].text, /ALLERGEN FIELD/);
+    if (calls === 2) {
+      assert.match(body.contents[0].parts[0].text, /allergens\[0\].*60 characters/);
+      assert.match(body.contents[0].parts[0].text, /Step 5.*safety object/);
+    }
+    return response(calls === 1 ? draft : corrected);
+  } });
+  assert.equal(calls, 2);
+  assert.ok(result.recipe.allergens.includes("Wheat") && result.recipe.allergens.includes("Soy"));
+  assert.ok(result.recipe.steps.some(step => /package label.*wheat or soy/.test(step.instruction)));
+});
+
 test("one correction repairs an invalid guide, uses the remaining budget, and caches only the valid result", async (t) => {
   let calls = 0,
     clock = 0;

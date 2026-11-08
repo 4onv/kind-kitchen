@@ -58,7 +58,7 @@ import { normalizeRecipeQuery, recipeQueryKey } from "./src/recipeQuery.mjs";
 import { recipeRetryDeadline, rememberRecipeRequest, requestedRecipeId, requestNeedsExactMatch, restoreRecipeRequests, type RecipeRequest } from "./src/recipeSearchState";
 import { useRecipeVoiceInput } from "./src/useRecipeVoiceInput";
 import RecipeVoiceControls from "./src/RecipeVoiceControls";
-import { parseRecipeCommand, planRecipeCommand, recipeStepSpeech, type CommandContext } from "./src/recipeCommands";
+import { narrationWithoutWakePhrase, parseRecipeCommand, parseRecipeInterruption, planRecipeCommand, recipeStepSpeech, type CommandContext } from "./src/recipeCommands";
 import RecentSearches from "./src/RecentSearches";
 import { useRecipeHistory } from "./src/useRecipeHistory";
 const SERVICE_BASE = process.env.EXPO_PUBLIC_API_URL || HOSTED_API;
@@ -229,7 +229,9 @@ function Kitchen() {
     current = recipe.steps[step] || recipe.steps[0];
   const voiceInput = useRecipeVoiceInput({
     paused: speaking || !!term || lesson || showCredits || (screen !== "detail" && screen !== "cook"),
+    interruptionPaused: !!term || lesson || showCredits || (screen !== "detail" && screen !== "cook"),
     onTranscript: handleVoiceCommand,
+    onInterruption: handleVoiceInterruption,
     transcribeAudio: async (clip, signal) => {
       const active = await ensureConnection();
       if (!active) throw new Error("Voice commands need an internet connection. You can still use the buttons.");
@@ -431,18 +433,24 @@ function Kitchen() {
   }, []);
   function stopVoice() {
     voiceEpoch.current++;
-    void stop();
+    const stopped = stop();
     setSpeaking(false);
+    return stopped;
   }
   async function narrate(text: string) {
     stopVoice();
     const epoch = voiceEpoch.current;
+    const spokenText = narrationWithoutWakePhrase(text);
+    let endInterruption: (() => Promise<void>) | undefined;
     setSpeaking(true);
     try {
       await voiceInput.suspend();
+      if (epoch !== voiceEpoch.current) return;
+      endInterruption = await voiceInput.beginInterruption(spokenText, () => epoch === voiceEpoch.current);
+      if (epoch !== voiceEpoch.current) return;
       const connected = naturalVoice ? await ensureConnection() : null;
       if (epoch !== voiceEpoch.current) return;
-      await speak(text, {
+      await speak(spokenText, {
         base: connected?.base || "",
         token: connected?.token || "",
         enabled: naturalVoice,
@@ -456,9 +464,30 @@ function Kitchen() {
         },
       });
     } finally {
-      voiceInput.resume();
-      if (epoch === voiceEpoch.current) setSpeaking(false);
+      try { await endInterruption?.(); }
+      finally {
+        voiceInput.resume();
+        if (epoch === voiceEpoch.current) setSpeaking(false);
+      }
     }
+  }
+  async function handleVoiceInterruption(transcript: string, spokenText: string) {
+    const command = parseRecipeInterruption(transcript, spokenText);
+    if (!command || !voiceModeRef.current || (screen !== "detail" && screen !== "cook")) return;
+    const operation = ++voiceCommandEpoch.current;
+    await stopVoice();
+    if (operation !== voiceCommandEpoch.current || !voiceModeRef.current) return;
+    if (command === "pause") {
+      setVoiceHeard(transcript);
+      setVoiceReply("Reading paused. I’m listening.");
+      return;
+    }
+    await handleVoiceCommand(command === "next" ? "next step" : "repeat", transcript);
+  }
+  async function pauseRecipeReading() {
+    const operation = ++voiceCommandEpoch.current;
+    await stopVoice();
+    if (operation === voiceCommandEpoch.current) setVoiceReply(voiceModeRef.current ? "Reading paused. I’m listening." : "Reading paused.");
   }
   function voiceContext(): CommandContext {
     return { recipe, screen, step, helperChecked, safetyAccepted: safetyAccepted === current.id, remaining, timerRunning: deadline !== null };
@@ -505,14 +534,14 @@ function Kitchen() {
       if (voice && epoch === voiceEpoch.current) await narrate("Timer finished. Check the instruction before continuing.");
     }
   }
-  async function handleVoiceCommand(transcript: string) {
+  async function handleVoiceCommand(transcript: string, heardText = transcript) {
     if (screen !== "detail" && screen !== "cook") return;
     const operation = ++voiceCommandEpoch.current;
     const stillCurrent = () => operation === voiceCommandEpoch.current;
     const recipeTerms = terms.filter(item => recipe.steps.some(s => s.terms.includes(item.id)));
     const command = parseRecipeCommand(transcript, recipeTerms);
     const plan = planRecipeCommand(command, voiceContext());
-    setVoiceHeard(transcript.slice(0, 240));
+    setVoiceHeard(heardText.slice(0, 240));
     setVoiceReply(command.kind === "ingredients" ? "Reading the ingredients and allergy labels."
       : command.kind === "tools" ? "Reading the tools and equipment."
         : command.kind === "repeat" ? "Reading this again."
@@ -1059,6 +1088,7 @@ function Kitchen() {
               large={large}
               onStart={() => void beginRecipeVoice()}
               onStop={() => void endRecipeVoice()}
+              onPauseReading={() => void pauseRecipeReading()}
             />
           )}
           {screen === "detail" && (
@@ -1690,6 +1720,7 @@ function Kitchen() {
                 your support team to review recipes and techniques before
                 independent use.
               </Text>
+              <Text style={styles.caption}>Preview: voice interruption update</Text>
             </>
           )}
         </ScrollView>

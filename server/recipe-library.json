@@ -1107,5 +1107,645 @@
         }
       ]
     }
+  },
+  {
+    "aliases": [
+      "fries",
+      "french fries",
+      "oven fries"
+    ],
+    "provenance": {
+      "draftProvider": "Gemini",
+      "draftModel": "gemini-3.1-flash-lite",
+      "draftSha256": "b8f67c17516f7eb7c98986276c77a3921620d8c7fe1cd6a23a493333070f7b83",
+      "edited": true,
+      "changes": [
+        "Moved the uncertain brand-allergen warning into a separate package-label check; did not claim allergy safety.",
+        "Matched oven settings to the named manufacturer product, with a current-package check and separate readiness check.",
+        "Removed the incorrect fully-cooked-style claim and unneeded added oil; frozen fries must be cooked.",
+        "Separated weighing, transferring, turning, protective equipment, oven handling, cooling, serving and cleanup.",
+        "Returned unused frozen fries to the freezer, and separated cooked-food storage from tool cleanup."
+      ]
+    },
+    "references": [
+      {
+        "title": "McCain Straight Cut French Fries: manufacturer cooking directions",
+        "url": "https://mccain.ca/en/products/regular-fries/straight-cut-french-fries/"
+      }
+    ],
+    "recipe": {
+      "title": "Fries from frozen (oven method)",
+      "description": "An edited Gemini guide using frozen McCain Straight Cut French Fries and an oven. Your helper checks the current bag against this guide before starting. Other products may need different settings. A helper checks readiness and cooling; timers alone do not prove either.",
+      "minutes": 45,
+      "servings": 2,
+      "category": "Warm meals",
+      "tags": [
+        "potato",
+        "fries",
+        "oven",
+        "helper"
+      ],
+      "allergens": [],
+      "ingredients": [
+        {
+          "name": "McCain Straight Cut French Fries (frozen; cook before eating)",
+          "amount": "250 grams (250 g)"
+        }
+      ],
+      "tools": [
+        "Oven",
+        "Dark non-stick baking tray",
+        "2 dry oven mitts",
+        "Heatproof mat",
+        "Tongs",
+        "Kitchen scale",
+        "Measuring bowl",
+        "Serving plate",
+        "Fork",
+        "Soap",
+        "Clean towel",
+        "Dishcloth",
+        "Food container with lid",
+        "Bag clip"
+      ],
+      "glossary": [
+        {
+          "id": "term-1",
+          "title": "Single layer",
+          "description": "Food sits side by side on the tray. Pieces do not sit on top of each other.",
+          "visual": "gather",
+          "tip": "Your helper separates any fries that overlap."
+        },
+        {
+          "id": "term-2",
+          "title": "Zero the scale",
+          "description": "Press ZERO or TARE with the empty bowl on the scale. The display should show 0 g before adding food.",
+          "visual": "gather",
+          "tip": "Your helper can find the ZERO or TARE button on your scale."
+        }
+      ],
+      "steps": [
+        {
+          "title": "Wet hands",
+          "instruction": "Wet your hands with warm running water.",
+          "visual": "wash",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Apply soap",
+          "instruction": "Put soap on your hands.",
+          "visual": "wash",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Rub hands",
+          "instruction": "Rub your soapy hands together for 20 seconds.",
+          "visual": "wash",
+          "terms": [],
+          "timer": 20,
+          "safety": null
+        },
+        {
+          "title": "Rinse hands",
+          "instruction": "Rinse the soap off your hands with clean running water.",
+          "visual": "wash",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Dry hands",
+          "instruction": "Dry your hands with a clean towel.",
+          "visual": "wash",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Check the product",
+          "instruction": "Your helper checks that the bag says McCain Straight Cut French Fries. Stop if it is a different product.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Check ingredient labels",
+          "instruction": "Your helper checks the current package label for wheat, soy and any other allergens in your support plan. Ingredients can differ between brands or change.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Check package directions",
+          "instruction": "Your helper checks that the package directions match this guide. If the cooking settings differ, stop this guide and follow the current package.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Set out the tools",
+          "instruction": "Put the tools listed above on a clean counter.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Place the heatproof mat",
+          "instruction": "Put the heatproof mat on a clear part of the counter.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Set out the tray",
+          "instruction": "Your helper places the clean, cold baking tray on the counter.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Set the oven",
+          "instruction": "Your helper sets the oven to 425°F (218°C).",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Preheating timer",
+          "instruction": "Wait at the table for 10 minutes while your helper watches the oven preheat.",
+          "visual": "heat",
+          "terms": [],
+          "timer": 600,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Check oven readiness",
+          "instruction": "Your helper checks the oven has reached the selected temperature. Stay on this step if it is still heating.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Set the scale",
+          "instruction": "Your helper sets the kitchen scale to grams (g).",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Place the empty bowl",
+          "instruction": "Put the empty measuring bowl on the kitchen scale.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Zero the scale",
+          "instruction": "Press ZERO or TARE on the scale so the display shows 0 g.",
+          "visual": "gather",
+          "terms": [
+            "term-2"
+          ],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Open the bag",
+          "instruction": "Your helper opens the bag of frozen fries.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Measure the fries",
+          "instruction": "Put frozen fries into the bowl until the scale shows 250 g.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Put fries on the tray",
+          "instruction": "Your helper puts the measured frozen fries from the bowl onto the cold baking tray.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Make one layer",
+          "instruction": "Your helper uses tongs to place the frozen fries side by side on the cold tray, without overlapping.",
+          "visual": "gather",
+          "terms": [
+            "term-1"
+          ],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Close the bag",
+          "instruction": "Close the bag of unused frozen fries with the bag clip.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Return the bag",
+          "instruction": "Put the closed bag of unused frozen fries back in the freezer now.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Put on oven mitts",
+          "instruction": "Your helper puts on 2 dry oven mitts.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Open the oven",
+          "instruction": "Your helper opens the oven door.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Put the tray inside",
+          "instruction": "Your helper places the tray on the middle rack of the hot oven.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Close the oven",
+          "instruction": "Your helper closes the oven door.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "First cooking timer",
+          "instruction": "Wait at the table for 10 minutes while your helper watches the fries cook in the oven.",
+          "visual": "heat",
+          "terms": [],
+          "timer": 600,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Put mitts on again",
+          "instruction": "Your helper puts on 2 dry oven mitts.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Open the oven again",
+          "instruction": "Your helper opens the oven door.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Move the hot tray",
+          "instruction": "Your helper moves the hot tray from the oven onto the heatproof mat.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Turn the fries",
+          "instruction": "Your helper uses tongs to turn each hot fry over.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Return the hot tray",
+          "instruction": "Your helper puts the hot tray back on the middle rack of the oven.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Close the door again",
+          "instruction": "Your helper closes the oven door.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Second cooking timer",
+          "instruction": "Wait at the table for 10 minutes while your helper watches the fries cook in the oven.",
+          "visual": "heat",
+          "terms": [],
+          "timer": 600,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Open the door to check",
+          "instruction": "Your helper opens the oven door.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Helper checks readiness",
+          "instruction": "Your helper checks the fries are fully cooked and light golden, as the package describes. If they are not ready, stop here while your helper follows the package directions. The timer does not prove readiness.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Turn the oven off",
+          "instruction": "Your helper turns the oven OFF after confirming the fries are ready.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Use dry oven mitts",
+          "instruction": "Your helper puts on 2 dry oven mitts.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Remove the tray",
+          "instruction": "Your helper moves the hot tray from the oven onto the heatproof mat.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Close the oven door",
+          "instruction": "Your helper closes the oven door.",
+          "visual": "heat",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Cooling timer",
+          "instruction": "Wait at the table for 5 minutes while your helper watches the fries cool on the tray.",
+          "visual": "serve",
+          "terms": [],
+          "timer": 300,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Helper checks it is cool enough",
+          "instruction": "Your helper checks that a fry is cool enough to eat. Stay on this step if the food is still too hot.",
+          "visual": "serve",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Serve the food",
+          "instruction": "Your helper uses tongs to move the cooled fries onto the serving plate.",
+          "visual": "serve",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Try a small bite",
+          "instruction": "Use a fork to eat a small bite of the fries your helper has checked.",
+          "visual": "serve",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Put remaining food in a box",
+          "instruction": "Your helper puts any remaining cooked fries in the clean food container.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Close the food container",
+          "instruction": "Close the lid of the food container.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Store the remaining food",
+          "instruction": "Put the closed food container in the refrigerator now.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        },
+        {
+          "title": "Check the tools have cooled",
+          "instruction": "Your helper checks the tray and tools are cool enough to wash.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Wash the tools",
+          "instruction": "Your helper washes the tray and used tools with soap and warm water.",
+          "visual": "wash",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Rinse the tools",
+          "instruction": "Your helper rinses the soap off the tray and tools with clean running water.",
+          "visual": "rinse",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Dry the tools",
+          "instruction": "Your helper dries the tray and tools with a clean towel.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": {
+            "title": "Your helper does this step",
+            "message": "The oven, tray and food can burn. Stay at the table, away from the oven and tray. Your helper handles them.",
+            "helper": true
+          }
+        },
+        {
+          "title": "Put tools away",
+          "instruction": "Put the clean, dry tools back in their usual place.",
+          "visual": "gather",
+          "terms": [],
+          "timer": null,
+          "safety": null
+        }
+      ]
+    }
   }
 ]

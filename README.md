@@ -17,9 +17,9 @@ Expo Go preview access is limited to the project owner and members of its Expo o
 - Read-aloud guidance, slower voice, larger instructions, screen-reader labels, and Reduced Motion support.
 - A browsable recipe library, allergy labels, ingredient and equipment checklists, saved favourites, resumable progress, and foreground timers with an offline completion chime.
 - Ask Gemini for a recipe by name or ingredients. New recipes include timers, vocabulary help, safety gates, and a helper review before cooking; accepted results save on the phone.
-- Exact searches for Kung Pao Chicken and Taco/Tacos reuse Gemini-drafted guides with edited instructions. They open without another provider call; modified requests still use Gemini.
+- Exact searches for Kung Pao Chicken, Taco/Tacos, and Fries reuse Gemini-drafted guides with edited instructions. Fries uses a clearly named frozen product and oven method. They open without another provider call; modified requests still use Gemini.
 - ElevenLabs natural narration through the hosted API, with built-in device voice as an automatic fallback and an offline option.
-- Opt-in voice commands on recipe and cooking screens: read ingredients, start cooking, finish or repeat a step, explain a known word, and control timers. Microphone capture pauses during narration and stops when the app leaves the foreground. Safety checks need explicit confirmation; saying “done” cannot skip them or an unfinished timer.
+- Opt-in voice commands on recipe and cooking screens: read ingredients, start cooking, finish or repeat a step, explain a known word, and control timers. During narration, interrupt with “Hey Kitchen, pause”, “Hey Kitchen, next step”, or “Hey Kitchen, repeat”, or tap Pause reading. Native recognition takes a short recording plus network processing; it is not instantaneous. Listening stops when the app leaves the foreground. Safety checks need explicit confirmation; voice commands cannot skip them or an unfinished timer.
 - Recent searches stored privately for each signed installation in the hosted database, with local history available offline. Reopen, filter, or clear searches without deleting saved recipes.
 
 ## Start developing

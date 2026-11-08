@@ -9,7 +9,7 @@ const normalizeAlias = recipeQueryKey;
 const guides = new Map();
 
 for (const record of records) {
-  const recipe = validateRecipePlan(normalizeMetricCupLabels(record.recipe));
+  const recipe = validateRecipePlan(normalizeMetricCupLabels(record.recipe), record.references || []);
   const value = {
     recipe,
     provider: 'gemini',

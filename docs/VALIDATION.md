@@ -1,5 +1,13 @@
 # Prototype validation — 7 November 2026
 
+## Voice interruption and Fries repair revision
+
+- All 148 automated tests and mobile TypeScript pass. Mocked browser checks at 320px passed interruptions during pending narration, stable intermediate recognition, exact narration-prefix handling, negation/compound rejection, review/helper/timer guards, background shutdown, and single-recognizer ownership. There were 21 cancelled mocked narrations, zero wake phrases spoken by the app, no provider calls, no runtime errors, and no horizontal overflow. Physical microphone behavior was not exercised.
+- Opt-in listening now accepts a reserved wake phrase during narration: “Hey Kitchen, pause”, “Hey Kitchen, next step”, or “Hey Kitchen, repeat”. Ordinary narration text does not advance a step. The app removes the wake phrase from text it reads, rejects negated or ambiguous commands, and retains helper and unfinished-timer gates. A Pause reading button stops speech directly.
+- Native interruption capture uses three-second clips, up to six transcriptions per reading; normal listening resumes afterward. Supported browser recognition uses intermediate results to request an earlier completed phrase. Native speaker echo and recognition latency still require physical iPhone/Android testing. This is not instant streaming conversation.
+- Two bounded live Fries drafts returned successfully from Gemini in approximately 14 and seven seconds, then failed the same 60-character allergen-name validation. Repair feedback now names the field and includes action-gate gaps together. Exact Fries/French Fries/Oven Fries searches reuse an edited, product-specific frozen oven guide with 53 steps and five timers, while modified searches retain their full query.
+- Cloud requests no longer join unfinished promises from another request lifetime. Tests cover retry after an abandoned request's lease, the whole recipe wait deadline, and returning a validated recipe when optional cache/history writes fail. The stranded Worker promise diagnosis is a possible contributor to the earlier long wait; the repeated allergen-field rejection was directly reproduced.
+
 ## Voice commands and recent search history revision
 
 - 129 automated tests pass, including deterministic command parsing, negations, explicit safety acknowledgements, timer guards, capture cancellation, silence detection, device-speech shutdown, transcription bounds, per-installation history isolation/deletion, and exact Cloudinary photo mapping. Mobile TypeScript and the Worker/web build pass.

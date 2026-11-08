@@ -6,6 +6,29 @@ export type RecipeCommand =
   | { kind: "unknown" };
 
 const words = (text: string) => text.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+export type RecipeInterruption = "pause" | "next" | "repeat";
+
+/** During narration, ordinary commands and quoted/echoed phrases must do nothing. */
+export function parseRecipeInterruption(transcript: string, spokenText = ""): RecipeInterruption | null {
+  if (typeof transcript !== "string" || transcript.length > 500) return null;
+  const phrase = words(transcript);
+  const spoken = words(spokenText);
+  if (/(?:^| )hey kitchen(?: |$)/.test(spoken)) return null;
+  const wake = [...phrase.matchAll(/\bhey kitchen\b/g)];
+  if (wake.length !== 1) return null;
+  const prefix = phrase.slice(0, wake[0].index).trim();
+  if (prefix && (/\b(?:no|not|dont|never|cannot|cant|wont|shouldnt|wouldnt|avoid)\b/.test(prefix) || !(" " + spoken + " ").includes(" " + prefix + " "))) return null;
+  const command = phrase.slice(wake[0].index! + "hey kitchen".length).trim();
+  if (command === "pause" || command === "pause reading") return "pause";
+  if (command === "next step") return "next";
+  if (command === "repeat") return "repeat";
+  return null;
+}
+
+/** Reserve the wake phrase for the user, including inside generated recipe text. */
+export function narrationWithoutWakePhrase(text: string): string {
+  return text.replace(/\bhey[\s\p{P}]+kitchen\b/giu, "your cooking helper");
+}
 const phrases: Record<string, Exclude<RecipeCommand["kind"], "explain" | "unknown">> = {
   "done": "next", "im done": "next", "next": "next", "next step": "next", "done next step": "next",
   "i am done": "next", "i am done this step": "next", "im done this step": "next",

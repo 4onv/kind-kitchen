@@ -5,6 +5,7 @@ import { ApiError, createServices, validateCatalog } from './services.mjs';
 import { MAX_VOICE_BODY, validateVoiceCommand, VoiceCommandError } from './voice-command.mjs';
 import { createSearchHistory } from './search-history.mjs';
 import { normalizeRecipeQuery, recipeQueryKey } from '../mobile/src/recipeQuery.mjs';
+import { withinDeadline } from './deadline.mjs';
 
 const HOUR = 3600, DAY = 86400, MAX_BODY = 12000;
 const audience = 'kind-kitchen-mobile';
@@ -190,7 +191,7 @@ export function createCloudApi({ config, catalog = [], now = Date.now, fetchImpl
         if (config.MOBILE_PAID_API_DISABLED === 'true' || !config.GEMINI_API_KEY) throw new CloudError(503, 'Voice commands are temporarily unavailable. Use the buttons for now.');
         const hourly = safeLimit(config.MOBILE_VOICE_COMMAND_HOURLY_LIMIT, 300, 3000);
         await consume(db, time, [
-          { key: `voice-command:device:hour:${device}`, window: HOUR, limit: 120, code: 'VOICE_DEVICE_LIMIT' },
+          { key: `voice-command:device:hour:${device}`, window: HOUR, limit: 240, code: 'VOICE_DEVICE_LIMIT' },
           { key: `voice-command:device:day:${device}`, window: DAY, limit: 500, code: 'VOICE_DEVICE_LIMIT' },
           { key: `voice-command:ip:${ip}`, window: HOUR, limit: hourly, code: 'VOICE_SERVICE_LIMIT' },
           { key: 'voice-command:global:hour', window: HOUR, limit: hourly, code: 'VOICE_SERVICE_LIMIT' },
@@ -215,7 +216,10 @@ export function createCloudApi({ config, catalog = [], now = Date.now, fetchImpl
           ]);
         } });
         let historySaved = false;
-        try { await history.record(device, original.trim(), normalizeRecipeQuery(body.query), result.recipe); historySaved = true; } catch { /* A history outage must not discard a valid cooking guide. */ }
+        try {
+          await withinDeadline(() => history.record(device, original.trim(), normalizeRecipeQuery(body.query), result.recipe), 2000, () => new Error('History timeout'));
+          historySaved = true;
+        } catch { /* A slow history write must not delay a valid cooking guide. */ }
         return json(200, { ...result, historySaved });
       }
       if (config.MOBILE_PAID_API_DISABLED === 'true') throw unavailable();

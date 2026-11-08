@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
 import { validateRecipePlan } from './recipe-plan.mjs';
 import { recipeQueryKey } from '../mobile/src/recipeQuery.mjs';
+import { withinDeadline } from './deadline.mjs';
 
 // Bump this version whenever the recipe validation/safety contract changes.
 const VERSION = 'recipe-v1';
@@ -45,11 +46,11 @@ export function createRecipeCache({ db, now = Date.now, pause = ms => new Promis
   const memory = new Map(), pending = new Map();
   const seconds = () => Math.floor(now() / 1000);
   const dbFirst = async (sql, args) => {
-    try { return await db.prepare(sql).bind(...args).first(); }
+    try { return await withinDeadline(() => db.prepare(sql).bind(...args).first(), 2000, () => new Error('Storage timeout')); }
     catch { throw new RecipeCacheError('Saved recipes are temporarily unavailable. Please try again shortly.'); }
   };
   const dbRun = async (sql, args) => {
-    try { return await db.prepare(sql).bind(...args).run(); }
+    try { return await withinDeadline(() => db.prepare(sql).bind(...args).run(), 2000, () => new Error('Storage timeout')); }
     catch { throw new RecipeCacheError('Saved recipes are temporarily unavailable. Please try again shortly.'); }
   };
   const remember = (key, value, expiresAt) => {
@@ -109,19 +110,27 @@ export function createRecipeCache({ db, now = Date.now, pause = ms => new Promis
       if (db) {
         const json = JSON.stringify(validated);
         if (json.length > MAX_JSON) throw new RecipeCacheError('The recipe was too large to save. Please try a simpler meal.');
-        await dbRun('UPDATE mobile_recipe_cache SET recipe_json = ?1, expires_at = ?2, lease_owner = NULL, lease_until = 0 WHERE key = ?3 AND lease_owner = ?4', [json, expiresAt, key, owner]);
-        // Storage is bounded by the global paid-generation cap and a seven-day TTL.
-        await dbRun('DELETE FROM mobile_recipe_cache WHERE key IN (SELECT key FROM mobile_recipe_cache WHERE expires_at < ?1 AND lease_until < ?1 LIMIT 40)', [seconds()]);
+        // A storage outage must not discard a guide already validated for the phone.
+        // Paid admission still fails closed before generation.
+        try {
+          await dbRun('UPDATE mobile_recipe_cache SET recipe_json = ?1, expires_at = ?2, lease_owner = NULL, lease_until = 0 WHERE key = ?3 AND lease_owner = ?4', [json, expiresAt, key, owner]);
+          // Storage is bounded by the global paid-generation cap and a seven-day TTL.
+          await dbRun('DELETE FROM mobile_recipe_cache WHERE key IN (SELECT key FROM mobile_recipe_cache WHERE expires_at < ?1 AND lease_until < ?1 LIMIT 40)', [seconds()]);
+        } catch { /* Return the valid guide; a later request can retry storage. */ }
       }
       remember(key, validated, expiresAt);
       return value;
     } finally {
-      if (db) await dbRun('UPDATE mobile_recipe_cache SET lease_owner = NULL, lease_until = 0 WHERE key = ?1 AND lease_owner = ?2', [key, owner]);
+      if (db) await dbRun('UPDATE mobile_recipe_cache SET lease_owner = NULL, lease_until = 0 WHERE key = ?1 AND lease_owner = ?2', [key, owner]).catch(() => {});
     }
   }
   return {
     async getOrCreate(query, generate) {
       const key = createHash('sha256').update(`${VERSION}:${recipeQueryKey(query)}`).digest('hex');
+      // A disconnected Worker request can lose its promise continuations. Never
+      // make a later cloud request await that request's in-flight I/O forever.
+      // Completed values are safe to reuse; D1 elects the active provider caller.
+      if (db) return structuredClone(await obtain(key, generate));
       if (!pending.has(key)) {
         const work = obtain(key, generate);
         pending.set(key, work);

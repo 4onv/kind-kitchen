@@ -1,13 +1,47 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseRecipeCommand, planRecipeCommand, recipeStepSpeech } from '../src/recipeCommands.ts';
+import { narrationWithoutWakePhrase, parseRecipeCommand, parseRecipeInterruption, planRecipeCommand, recipeStepSpeech } from '../src/recipeCommands.ts';
 
 const recipes = JSON.parse(readFileSync(new URL('../src/recipes.json', import.meta.url), 'utf8'));
 const terms = JSON.parse(readFileSync(new URL('../src/terms.json', import.meta.url), 'utf8'));
 const base = { recipe: recipes[0], screen: 'cook', step: 0, helperChecked: false, safetyAccepted: true, remaining: 0, timerRunning: false };
 const run = (text, context = base) => planRecipeCommand(parseRecipeCommand(text, terms), context);
 const timedRecipe = { ...recipes[0], steps: [{ ...recipes[0].steps[0], safety: undefined, timer: 30 }] };
+
+test('interruptions need a complete reserved phrase; ordinary speech and negations cannot advance', () => {
+  assert.equal(parseRecipeInterruption('Hey Kitchen, pause.'), 'pause');
+  assert.equal(parseRecipeInterruption('HEY KITCHEN: next step!'), 'next');
+  assert.equal(parseRecipeInterruption('Hey Kitchen, repeat'), 'repeat');
+  for (const text of ['done', 'next step', 'Kitchen next step', 'not Hey Kitchen next step', 'Hey Kitchen do not go next', 'Hey Kitchen next step and start timer', 'Say Hey Kitchen pause', 'Hey Kitchen my helper is here and we are ready']) assert.equal(parseRecipeInterruption(text), null, text);
+});
+
+test('echoed interruption phrases are rejected and never included in app narration', () => {
+  assert.equal(parseRecipeInterruption('Hey Kitchen next step', 'When ready, say Hey Kitchen, next step.'), null);
+  assert.equal(parseRecipeInterruption('Hey Kitchen pause', 'The speaker accidentally said Hey Kitchen.'), null);
+  const spoken = narrationWithoutWakePhrase('HEY—KITCHEN, next step. Hey, Kitchen: pause. Hey Kitchen repeat.');
+  assert.doesNotMatch(spoken, /hey[\s\p{P}]+kitchen/iu);
+  assert.match(spoken, /your cooking helper/);
+  assert.equal(narrationWithoutWakePhrase('Measure 1 tablespoon. Use the kitchen scale.'), 'Measure 1 tablespoon. Use the kitchen scale.');
+});
+
+test('a narration echo prefix can precede one exact interruption, but unknown or negative prefixes cannot', () => {
+  const speech = 'Step one. Wash your hands. Say done when finished.';
+  assert.equal(parseRecipeInterruption('Wash your hands. Hey Kitchen, pause', speech), 'pause');
+  assert.equal(parseRecipeInterruption('Step one wash your hands hey kitchen next step', speech), 'next');
+  assert.equal(parseRecipeInterruption('Some other conversation hey kitchen next step', speech), null);
+  assert.equal(parseRecipeInterruption("Don't say hey kitchen next step", "Don't say that."), null);
+  assert.equal(parseRecipeInterruption('Wash your hands hey kitchen next step and start timer', speech), null);
+  assert.equal(parseRecipeInterruption('Hey Kitchen pause Hey Kitchen next step', speech), null);
+});
+
+test('wake-prefixed next still uses the ordinary helper and timer guards', () => {
+  assert.equal(parseRecipeInterruption('Hey Kitchen next step'), 'next');
+  const timer = { ...base, recipe: timedRecipe, remaining: 20, timerRunning: true };
+  assert.equal(run('next step', timer).action, 'speak');
+  const gated = { ...base, safetyAccepted: false, recipe: { ...base.recipe, steps: [{ ...base.recipe.steps[0], safety: { title: 'Heat', message: 'Your helper handles the hot pan.', helper: true } }] } };
+  assert.equal(run('next step', gated).action, 'speak');
+});
 
 test('only complete known commands act; negations and combined speech do not', () => {
   assert.equal(parseRecipeCommand('Please, next step.').kind, 'next');

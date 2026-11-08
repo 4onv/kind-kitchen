@@ -5,6 +5,7 @@ import { getReusableRecipe } from './recipe-library.mjs';
 import { createRecipeCache, RecipeCacheError } from './recipe-cache.mjs';
 import { normalizeRecipeQuery } from '../mobile/src/recipeQuery.mjs';
 import { transcribeVoiceCommand, VoiceCommandError } from './voice-command.mjs';
+import { withinDeadline } from './deadline.mjs';
 
 const MAX_AUDIO = 8 * 1024 * 1024;
 
@@ -102,9 +103,12 @@ export function createServices({ catalog, config, fetchImpl = fetch, now = Date.
       const reusable = getReusableRecipe(query);
       if (reusable) return reusable;
       try {
-        return await recipeCache.getOrCreate(query, async () => {
-          await beforeGenerate();
+        return await withinDeadline(() => recipeCache.getOrCreate(query, async () => {
+          await withinDeadline(beforeGenerate, 2000, () => new ApiError(503, 'Recipe search could not connect. Please try again shortly.'));
           return generateRecipe(query, { config, fetchImpl });
+        }), 65000, () => {
+          const error = new ApiError(503, 'This recipe took too long. Please try again shortly. Your saved recipes are still available.');
+          error.code = 'RECIPE_TIMEOUT'; return error;
         });
       } catch (error) {
         if (error instanceof RecipePlanError || error instanceof RecipeCacheError) {
@@ -121,9 +125,9 @@ export function createServices({ catalog, config, fetchImpl = fetch, now = Date.
       const cacheKey = createHash('sha256').update(JSON.stringify([text, slow, model, config.ELEVENLABS_VOICE_ID])).digest('hex');
       const existing = cache.get(cacheKey);
       if (existing) { cache.delete(cacheKey); cache.set(cacheKey, existing); return existing; }
-      if (speechPending.has(cacheKey)) return speechPending.get(cacheKey);
+      if (!config.MOBILE_DB && speechPending.has(cacheKey)) return speechPending.get(cacheKey);
       const work = (async () => {
-      await beforeGenerate();
+      await withinDeadline(beforeGenerate, 2000, () => new ApiError(503, 'Natural voice could not connect. Use device narration for now.'));
       let response;
       try {
         response = await fetchImpl(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(config.ELEVENLABS_VOICE_ID)}?output_format=mp3_44100_128`, {
@@ -134,6 +138,7 @@ export function createServices({ catalog, config, fetchImpl = fetch, now = Date.
         if (!response.ok) { await response.body?.cancel(); throw new ApiError(503, 'ElevenLabs is temporarily unavailable. Use device narration for now.'); }
         const audio = await boundedResponse(response, MAX_AUDIO);
         if (!audio.length || !response.headers.get('content-type')?.startsWith('audio/')) throw new ApiError(502, 'ElevenLabs returned no usable audio. Use device narration.');
+        if (cache.has(cacheKey)) { cacheBytes -= cache.get(cacheKey).length; cache.delete(cacheKey); }
         while (cache.size >= 40 || cacheBytes + audio.length > 20 * 1024 * 1024) {
           const first = cache.keys().next().value; if (!first) break;
           cacheBytes -= cache.get(first).length; cache.delete(first);
@@ -145,6 +150,8 @@ export function createServices({ catalog, config, fetchImpl = fetch, now = Date.
         throw new ApiError(503, 'ElevenLabs took too long or could not connect. Use device narration for now.');
       }
       })();
+      // Completed audio can be reused across Worker requests, pending I/O cannot.
+      if (config.MOBILE_DB) return work;
       speechPending.set(cacheKey, work);
       try { return await work; }
       finally { if (speechPending.get(cacheKey) === work) speechPending.delete(cacheKey); }

@@ -104,3 +104,28 @@ test('a waiting worker never starts a new provider request after the first attem
   await polling.promise; finish.resolve(); await failed; resumePoll.resolve(); await retry;
   assert.equal(calls, 0);
 });
+
+test('a retry in the same Worker recovers after an abandoned request lease expires', async t => {
+  const f = fixture(t), started = deferred(), abandoned = deferred();
+  const cache = createRecipeCache(f);
+  const old = cache.getOrCreate('abandoned dinner', async () => { started.resolve(); await abandoned.promise; throw Error('original caller disconnected'); });
+  const rejection = assert.rejects(old);
+  await started.promise;
+  f.advance(76);
+  const recovered = await cache.getOrCreate('abandoned dinner', async () => guide());
+  assert.equal(recovered.recipe.id, validateCachedRecipe(guide()).recipe.id);
+  abandoned.resolve(); await rejection;
+  const hit = await cache.getOrCreate('abandoned dinner', () => { throw Error('must use recovered cache'); });
+  assert.equal(hit.cached, true);
+});
+
+test('an unavailable cache after generation cannot discard the validated guide', async t => {
+  const f = fixture(t);
+  const db = { prepare(sql) {
+    if (/UPDATE mobile_recipe_cache SET recipe_json = \?1|UPDATE mobile_recipe_cache SET lease_owner = NULL/.test(sql)) return { bind() { return { async run() { throw Error('storage down'); } }; } };
+    return f.db.prepare(sql);
+  } };
+  const cache = createRecipeCache({ ...f, db });
+  const result = await cache.getOrCreate('save failure', async () => guide());
+  assert.equal(result.recipe.id, validateCachedRecipe(guide()).recipe.id);
+});

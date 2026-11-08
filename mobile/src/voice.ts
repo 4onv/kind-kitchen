@@ -4,6 +4,7 @@ import { File, Paths } from "expo-file-system";
 import { fetch } from "expo/fetch";
 import { Platform } from "react-native";
 import { createVoiceController, type VoiceOptions } from "./voiceController";
+import { narrationAllowsRecording } from "./voiceAudioMode";
 
 export type { VoiceOptions } from "./voiceController";
 
@@ -71,7 +72,9 @@ async function playAudio(audio: Uint8Array, signal: AbortSignal) {
   checkActive(signal);
   await setAudioModeAsync({
     playsInSilentMode: true,
-    allowsRecording: false,
+    allowsRecording: narrationAllowsRecording(),
+    allowsBackgroundRecording: false,
+    shouldRouteThroughEarpiece: false,
     shouldPlayInBackground: false,
     interruptionMode: "doNotMix",
   });

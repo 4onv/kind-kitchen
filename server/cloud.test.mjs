@@ -46,6 +46,20 @@ function fixture(t, overrides = {}) {
   return { call, config, services, sqlite, resetWorker: () => { handler = create(); }, advance: seconds => { time += seconds * 1000; }, counts: () => ({ recipeCalls, narrationCalls, voiceCalls }) };
 }
 
+test('slow history storage cannot hold an already validated cooking guide', { timeout: 6000 }, async t => {
+  const f = fixture(t);
+  const issued = await (await f.call('session', {})).json();
+  const prepare = f.config.MOBILE_DB.prepare;
+  f.config.MOBILE_DB.prepare = sql => /INSERT INTO mobile_search_history/.test(sql)
+    ? { bind() { return { run: () => new Promise(() => {}) }; } }
+    : prepare(sql);
+  const response = await f.call('recipe', { query: 'taco' }, issued.token);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.ok(body.recipe.steps.length > 0);
+  assert.equal(body.historySaved, false);
+});
+
 test('anonymous cloud sessions authenticate without a pairing secret and expose no provider keys', async t => {
   const f = fixture(t);
   const issued = await f.call('session', { deviceId: 'client-cannot-choose-this' });
